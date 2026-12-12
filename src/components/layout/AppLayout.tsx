@@ -71,12 +71,14 @@ export function AppLayout() {
     <div className="flex h-full flex-col bg-brand-navy text-white">
       {/* Brand Header */}
       <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-gold text-brand-navy-dark font-bold shadow-sm">
-          <Archive className="h-5 w-5" />
-        </div>
+        <img
+          src="/logo-bpn.jpg"
+          alt="Logo Kantor Pertanahan Kabupaten Sampang"
+          className="h-10 w-10 shrink-0 rounded-full border border-brand-gold/60 bg-white object-cover shadow-sm"
+        />
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold tracking-wide text-white">SIPAP</p>
-          <p className="truncate text-[11px] text-sky-200/80">Arsip Pertanahan</p>
+          <p className="truncate text-sm font-bold tracking-wide text-white">Peminjaman</p>
+          <p className="truncate text-[11px] text-sky-200/80">Kantah Kab. Sampang</p>
         </div>
       </div>
 
