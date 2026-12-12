@@ -70,7 +70,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-brand-navy via-brand-navy-dark to-slate-900 px-4 py-10">
+    <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-brand-navy via-[#003C77] to-brand-navy-dark px-4 py-10">
       <div className="mx-auto w-full max-w-md">
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-gold text-brand-navy-dark shadow-lg">

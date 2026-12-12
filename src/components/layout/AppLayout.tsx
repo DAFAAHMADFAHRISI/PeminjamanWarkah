@@ -152,7 +152,7 @@ export function AppLayout() {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Navbar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-sm sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b-2 border-brand-gold bg-white/95 px-4 backdrop-blur-sm sm:px-6 shadow-xs">
           <div className="flex items-center gap-3 flex-1">
             <button
               type="button"
