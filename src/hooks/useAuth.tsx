@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
+import { toast } from 'sonner';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { Profile, UserRole } from '@/types/database';
 
@@ -37,7 +38,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .maybeSingle();
 
     if (error) {
-      console.error('Gagal mengambil profil pengguna:', error.message);
+      console.error('Gagal mengambil profil pengguna:', error);
+      toast.error('Gagal memuat profil akun', { description: error.message });
       setProfile(null);
       return;
     }
@@ -45,6 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (data) {
       setProfile(data as Profile);
     } else {
+      console.warn('Profil belum ditemukan untuk user:', userId);
       setProfile(null);
     }
   };
@@ -74,6 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       if (nextSession?.user) {
+        setLoading(true);
         fetchProfile(nextSession.user.id).finally(() => {
           if (mounted) setLoading(false);
         });
