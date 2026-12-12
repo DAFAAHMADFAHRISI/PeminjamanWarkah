@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS public.kecamatan (
 
 CREATE INDEX IF NOT EXISTS idx_kecamatan_nama ON public.kecamatan(nama_kecamatan);
 
+DROP TRIGGER IF EXISTS trg_kecamatan_updated_at ON public.kecamatan;
 CREATE TRIGGER trg_kecamatan_updated_at
   BEFORE UPDATE ON public.kecamatan
   FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
@@ -35,6 +36,7 @@ CREATE INDEX IF NOT EXISTS idx_desa_kecamatan_id ON public.desa(kecamatan_id);
 CREATE INDEX IF NOT EXISTS idx_desa_nama ON public.desa(nama_desa);
 CREATE INDEX IF NOT EXISTS idx_desa_kode ON public.desa(kode_desa);
 
+DROP TRIGGER IF EXISTS trg_desa_updated_at ON public.desa;
 CREATE TRIGGER trg_desa_updated_at
   BEFORE UPDATE ON public.desa
   FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
@@ -43,36 +45,44 @@ CREATE TRIGGER trg_desa_updated_at
 ALTER TABLE public.kecamatan ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.desa ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "kecamatan_select_authenticated" ON public.kecamatan;
 CREATE POLICY "kecamatan_select_authenticated" ON public.kecamatan
   FOR SELECT TO authenticated
   USING (true);
 
+DROP POLICY IF EXISTS "kecamatan_admin_insert" ON public.kecamatan;
 CREATE POLICY "kecamatan_admin_insert" ON public.kecamatan
   FOR INSERT TO authenticated
   WITH CHECK (private.is_admin());
 
+DROP POLICY IF EXISTS "kecamatan_admin_update" ON public.kecamatan;
 CREATE POLICY "kecamatan_admin_update" ON public.kecamatan
   FOR UPDATE TO authenticated
   USING (private.is_admin())
   WITH CHECK (private.is_admin());
 
+DROP POLICY IF EXISTS "kecamatan_admin_delete" ON public.kecamatan;
 CREATE POLICY "kecamatan_admin_delete" ON public.kecamatan
   FOR DELETE TO authenticated
   USING (private.is_admin());
 
+DROP POLICY IF EXISTS "desa_select_authenticated" ON public.desa;
 CREATE POLICY "desa_select_authenticated" ON public.desa
   FOR SELECT TO authenticated
   USING (true);
 
+DROP POLICY IF EXISTS "desa_admin_insert" ON public.desa;
 CREATE POLICY "desa_admin_insert" ON public.desa
   FOR INSERT TO authenticated
   WITH CHECK (private.is_admin());
 
+DROP POLICY IF EXISTS "desa_admin_update" ON public.desa;
 CREATE POLICY "desa_admin_update" ON public.desa
   FOR UPDATE TO authenticated
   USING (private.is_admin())
   WITH CHECK (private.is_admin());
 
+DROP POLICY IF EXISTS "desa_admin_delete" ON public.desa;
 CREATE POLICY "desa_admin_delete" ON public.desa
   FOR DELETE TO authenticated
   USING (private.is_admin());

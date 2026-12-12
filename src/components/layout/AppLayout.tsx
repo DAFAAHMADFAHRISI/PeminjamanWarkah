@@ -37,7 +37,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Manajemen Dokumen', to: '/documents', icon: FolderKanban, roles: ['admin', 'petugas'] },
   { label: 'Ajukan Peminjaman', to: '/loans/request', icon: FilePlus2, roles: ['pegawai', 'petugas', 'admin'] },
   { label: 'Daftar Pengajuan', to: '/loans/requests', icon: ClipboardCheck, roles: ['admin', 'petugas', 'pegawai'] },
-  { label: 'Transaksi & Penyerahan', to: '/loans/transactions', icon: Archive, roles: ['admin', 'petugas', 'pegawai'] },
+  { label: 'Penyerahan & Peminjaman', to: '/loans/transactions', icon: Archive, roles: ['admin', 'petugas', 'pegawai'] },
   { label: 'Pengembalian Arsip', to: '/loans/returns', icon: RotateCcw, roles: ['admin', 'petugas'] },
   { label: 'Laporan & Riwayat', to: '/reports', icon: BarChart3, roles: ['admin', 'petugas'] },
   { label: 'Manajemen Pengguna', to: '/admin/users', icon: Users, roles: ['admin'] },
