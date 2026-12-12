@@ -34,9 +34,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .from('profiles')
       .select('*')
       .eq('id', userId)
-      .single();
+      .maybeSingle();
 
-    if (!error && data) {
+    if (error) {
+      console.error('Gagal mengambil profil pengguna:', error.message);
+      setProfile(null);
+      return;
+    }
+
+    if (data) {
       setProfile(data as Profile);
     } else {
       setProfile(null);
