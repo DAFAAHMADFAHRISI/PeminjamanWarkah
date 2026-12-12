@@ -5,6 +5,15 @@
 
 BEGIN;
 
+-- Pastikan kategori dokumen tersedia sebelum insert dokumen
+INSERT INTO public.document_categories (code, name, description)
+VALUES
+  ('SU', 'Surat Ukur', 'Dokumen yang memuat data fisik bidang tanah berupa peta dan uraian batas.'),
+  ('BT', 'Buku Tanah', 'Dokumen dalam bentuk daftar yang memuat data yuridis dan data fisik suatu obyek pendaftaran tanah.'),
+  ('GU', 'Gambar Ukur', 'Dokumen tempat mencantumkan gambar suatu bidang tanah atau lebih dan situasi sekitarnya serta data hasil pengukuran.'),
+  ('PBT', 'Peta Bidang Tanah', 'Hasil pemetaan satu atau beberapa bidang tanah pada lembaran kertas atau digital dengan skala tertentu.')
+ON CONFLICT (code) DO NOTHING;
+
 INSERT INTO public.documents (
   category_id, desa_id, document_number, hak_number, document_year, storage_location, status, notes
 )
