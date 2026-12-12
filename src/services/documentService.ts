@@ -1,0 +1,209 @@
+import { supabase } from '@/lib/supabase';
+import type {
+  DocumentAttachment,
+  DocumentCategory,
+  DocumentStatus,
+  LandDocument,
+} from '@/types/database';
+
+export interface DocumentFilter {
+  search?: string;
+  categoryId?: string;
+  status?: DocumentStatus | '';
+  kecamatanId?: string;
+  desaId?: string;
+  desa?: string;
+  kecamatan?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export const documentService = {
+  async getCategories(): Promise<DocumentCategory[]> {
+    const { data, error } = await supabase
+      .from('document_categories')
+      .select('*')
+      .order('code', { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as DocumentCategory[];
+  },
+
+  async searchDocuments(filter: DocumentFilter = {}) {
+    const page = filter.page ?? 1;
+    const pageSize = filter.pageSize ?? 10;
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    let query = supabase
+      .from('documents')
+      .select('*, category:document_categories(*), desa:desa(*, kecamatan:kecamatan(*))', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .range(from, to);
+
+    if (filter.categoryId) {
+      query = query.eq('category_id', filter.categoryId);
+    }
+    if (filter.status) {
+      query = query.eq('status', filter.status);
+    }
+    if (filter.desaId) {
+      query = query.eq('desa_id', filter.desaId);
+    } else if (filter.kecamatanId) {
+      const { data: desaRows } = await supabase
+        .from('desa')
+        .select('id')
+        .eq('kecamatan_id', filter.kecamatanId);
+      const ids = (desaRows ?? []).map((d) => d.id);
+      if (ids.length === 0) {
+        return { data: [], count: 0 };
+      }
+      query = query.in('desa_id', ids);
+    }
+    if (filter.desa) {
+      query = query.ilike('desa_kelurahan', `%${filter.desa}%`);
+    }
+    if (filter.kecamatan) {
+      query = query.ilike('kecamatan', `%${filter.kecamatan}%`);
+    }
+    if (filter.search) {
+      const q = filter.search.trim();
+      query = query.or(
+        `document_number.ilike.%${q}%,hak_number.ilike.%${q}%,bidang_number.ilike.%${q}%,desa_kelurahan.ilike.%${q}%,kecamatan.ilike.%${q}%`
+      );
+    }
+
+    const { data, error, count } = await query;
+    if (error) throw error;
+    return {
+      data: (data ?? []) as LandDocument[],
+      count: count ?? 0,
+    };
+  },
+
+  async getAllAvailableDocuments(): Promise<LandDocument[]> {
+    const { data, error } = await supabase
+      .from('documents')
+      .select('*, category:document_categories(*), desa:desa(*, kecamatan:kecamatan(*))')
+      .eq('status', 'Tersedia')
+      .order('document_number', { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as LandDocument[];
+  },
+
+  async getDocumentById(id: string): Promise<LandDocument> {
+    const { data, error } = await supabase
+      .from('documents')
+      .select('*, category:document_categories(*), desa:desa(*, kecamatan:kecamatan(*))')
+      .eq('id', id)
+      .single();
+    if (error) throw error;
+    return data as LandDocument;
+  },
+
+  async createDocument(payload: {
+    category_id: string;
+    desa_id: string;
+    document_number: string;
+    hak_number?: string | null;
+    bidang_number?: string | null;
+    desa_kelurahan?: string;
+    kecamatan?: string;
+    document_year?: number | null;
+    storage_location: string;
+    status: DocumentStatus;
+    notes?: string | null;
+    created_by: string;
+  }) {
+    const { data, error } = await supabase
+      .from('documents')
+      .insert(payload)
+      .select('*, category:document_categories(*), desa:desa(*, kecamatan:kecamatan(*))')
+      .single();
+    if (error) throw error;
+    return data as LandDocument;
+  },
+
+  async updateDocument(
+    id: string,
+    payload: Partial<Omit<LandDocument, 'id' | 'created_at' | 'updated_at' | 'category' | 'desa'>>
+  ) {
+    const { data, error } = await supabase
+      .from('documents')
+      .update(payload)
+      .eq('id', id)
+      .select('*, category:document_categories(*), desa:desa(*, kecamatan:kecamatan(*))')
+      .single();
+    if (error) throw error;
+    return data as LandDocument;
+  },
+
+  async archiveDocument(id: string) {
+    return this.updateDocument(id, { status: 'Arsip Nonaktif' });
+  },
+
+  async deleteDocument(id: string) {
+    const { error } = await supabase.from('documents').delete().eq('id', id);
+    if (error) throw error;
+  },
+
+  async getAttachments(documentId: string): Promise<DocumentAttachment[]> {
+    const { data, error } = await supabase
+      .from('document_attachments')
+      .select('*')
+      .eq('document_id', documentId)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []) as DocumentAttachment[];
+  },
+
+  async uploadAttachment(documentId: string, file: File, uploadedBy: string) {
+    const ext = file.name.split('.').pop() || 'bin';
+    const filePath = `${documentId}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('document-attachments')
+      .upload(filePath, file, { upsert: false });
+
+    if (uploadError) throw uploadError;
+
+    const { data, error: dbError } = await supabase
+      .from('document_attachments')
+      .insert({
+        document_id: documentId,
+        file_name: file.name,
+        file_path: filePath,
+        file_size: file.size,
+        mime_type: file.type,
+        uploaded_by: uploadedBy,
+      })
+      .select()
+      .single();
+
+    if (dbError) throw dbError;
+    return data as DocumentAttachment;
+  },
+
+  async getAttachmentSignedUrl(filePath: string): Promise<string> {
+    const { data, error } = await supabase.storage
+      .from('document-attachments')
+      .createSignedUrl(filePath, 300);
+    if (error) throw error;
+    return data.signedUrl;
+  },
+
+  async getDocumentLoanHistory(documentId: string) {
+    const { data, error } = await supabase
+      .from('loan_transaction_items')
+      .select(`
+        *,
+        transaction:loan_transactions(
+          *,
+          borrower:profiles!loan_transactions_borrower_id_fkey(id, full_name, nip, unit_kerja)
+        )
+      `)
+      .eq('document_id', documentId)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return data ?? [];
+  },
+};

@@ -1,0 +1,158 @@
+import { supabase } from '@/lib/supabase';
+import type {
+  DocumentCondition,
+  DocumentReturn,
+  LoanRequest,
+  LoanTransaction,
+} from '@/types/database';
+
+export const loanService = {
+  async getLoanRequests(onlyMineUserId?: string): Promise<LoanRequest[]> {
+    let query = supabase
+      .from('loan_requests')
+      .select(`
+        *,
+        requester:profiles!loan_requests_requester_id_fkey(id, full_name, nip, unit_kerja, email),
+        reviewer:profiles!loan_requests_reviewed_by_fkey(id, full_name),
+        items:loan_request_items(
+          *,
+          document:documents(*, category:document_categories(*))
+        )
+      `)
+      .order('created_at', { ascending: false });
+
+    if (onlyMineUserId) {
+      query = query.eq('requester_id', onlyMineUserId);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data ?? []) as LoanRequest[];
+  },
+
+  async submitLoanRequest(params: {
+    documentIds: string[];
+    purpose: string;
+    necessity: string;
+    plannedReturnDate: string;
+    additionalNotes?: string;
+  }): Promise<string> {
+    const { data, error } = await supabase.rpc('submit_loan_request', {
+      p_document_ids: params.documentIds,
+      p_purpose: params.purpose,
+      p_necessity: params.necessity,
+      p_planned_return_date: params.plannedReturnDate,
+      p_additional_notes: params.additionalNotes || null,
+    });
+    if (error) throw error;
+    return data as string;
+  },
+
+  async cancelLoanRequest(requestId: string): Promise<void> {
+    const { error } = await supabase.rpc('cancel_loan_request', {
+      p_request_id: requestId,
+    });
+    if (error) throw error;
+  },
+
+  async approveLoanRequest(requestId: string): Promise<string> {
+    const { data, error } = await supabase.rpc('approve_loan_request', {
+      p_request_id: requestId,
+    });
+    if (error) throw error;
+    return data as string;
+  },
+
+  async rejectLoanRequest(requestId: string, reason: string): Promise<void> {
+    const { error } = await supabase.rpc('reject_loan_request', {
+      p_request_id: requestId,
+      p_reason: reason,
+    });
+    if (error) throw error;
+  },
+
+  async getLoanTransactions(onlyMineUserId?: string): Promise<LoanTransaction[]> {
+    let query = supabase
+      .from('loan_transactions')
+      .select(`
+        *,
+        borrower:profiles!loan_transactions_borrower_id_fkey(id, full_name, nip, unit_kerja, email),
+        approver:profiles!loan_transactions_approved_by_fkey(id, full_name, nip),
+        handover_officer:profiles!loan_transactions_handed_over_by_fkey(id, full_name, nip),
+        loan_request:loan_requests(id, request_number, purpose, necessity),
+        items:loan_transaction_items(
+          *,
+          document:documents(*, category:document_categories(*))
+        ),
+        receipt:receipts(*)
+      `)
+      .order('created_at', { ascending: false });
+
+    if (onlyMineUserId) {
+      query = query.eq('borrower_id', onlyMineUserId);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data ?? []).map((row) => ({
+      ...row,
+      receipt: Array.isArray(row.receipt) ? (row.receipt[0] ?? null) : row.receipt,
+    })) as LoanTransaction[];
+  },
+
+  async handoverTransaction(transactionId: string, notes?: string): Promise<string> {
+    const { data, error } = await supabase.rpc('handover_loan_transaction', {
+      p_transaction_id: transactionId,
+      p_notes: notes || null,
+    });
+    if (error) throw error;
+    return data as string;
+  },
+
+  async uploadReturnEvidence(transactionId: string, documentId: string, file: File): Promise<string> {
+    const ext = file.name.split('.').pop() || 'jpg';
+    const path = `${transactionId}/${documentId}-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage
+      .from('return-evidence')
+      .upload(path, file, { upsert: false });
+    if (error) throw error;
+    return path;
+  },
+
+  async processReturn(
+    transactionId: string,
+    returns: Array<{
+      document_id: string;
+      condition: DocumentCondition;
+      condition_notes?: string;
+      evidence_path?: string;
+    }>
+  ): Promise<void> {
+    const { error } = await supabase.rpc('process_document_return', {
+      p_transaction_id: transactionId,
+      p_returns: returns,
+    });
+    if (error) throw error;
+  },
+
+  async getDocumentReturns(): Promise<DocumentReturn[]> {
+    const { data, error } = await supabase
+      .from('document_returns')
+      .select(`
+        *,
+        document:documents(*, category:document_categories(*)),
+        receiver:profiles!document_returns_received_by_fkey(id, full_name),
+        transaction:loan_transactions(id, transaction_number, borrower:profiles!loan_transactions_borrower_id_fkey(full_name))
+      `)
+      .order('returned_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []) as DocumentReturn[];
+  },
+
+  async verifyReceiptToken(token: string) {
+    const { data, error } = await supabase.rpc('verify_receipt', { p_token: token });
+    if (error) throw error;
+    const rows = data as Array<Record<string, unknown>>;
+    return rows?.[0] ?? null;
+  },
+};

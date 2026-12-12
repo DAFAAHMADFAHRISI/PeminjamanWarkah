@@ -1,0 +1,368 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, Eye, FilePlus2, Search } from 'lucide-react';
+import { documentService } from '@/services/documentService';
+import { wilayahService } from '@/services/wilayahService';
+import type { DocumentStatus, LandDocument } from '@/types/database';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { Badge, getStatusBadgeVariant } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { formatDateTime } from '@/utils/format';
+
+const STATUS_OPTIONS: DocumentStatus[] = [
+  'Tersedia',
+  'Dipinjam',
+  'Dalam Pemeriksaan',
+  'Tidak Tersedia',
+  'Arsip Nonaktif',
+];
+
+export function DocumentSearchPage() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const [search, setSearch] = useState(searchParams.get('q') ?? '');
+  const [categoryId, setCategoryId] = useState('');
+  const [status, setStatus] = useState<DocumentStatus | ''>('');
+  const [kecamatanId, setKecamatanId] = useState('');
+  const [desaId, setDesaId] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+
+  const [selectedDoc, setSelectedDoc] = useState<LandDocument | null>(null);
+
+  useEffect(() => {
+    const q = searchParams.get('q');
+    if (q !== null) setSearch(q);
+  }, [searchParams]);
+
+  const { data: categories = [] } = useQuery({
+    queryKey: ['document-categories'],
+    queryFn: () => documentService.getCategories(),
+  });
+
+  const { data: kecamatanList = [] } = useQuery({
+    queryKey: ['wilayah-kecamatan'],
+    queryFn: () => wilayahService.getKecamatanList(),
+  });
+
+  const { data: desaOptions = [] } = useQuery({
+    queryKey: ['wilayah-desa-options', kecamatanId],
+    queryFn: () => wilayahService.getDesaList(kecamatanId),
+    enabled: Boolean(kecamatanId),
+  });
+
+  const { data: result, isLoading } = useQuery({
+    queryKey: ['documents-search', search, categoryId, status, kecamatanId, desaId, page],
+    queryFn: () =>
+      documentService.searchDocuments({
+        search,
+        categoryId,
+        status,
+        kecamatanId: kecamatanId || undefined,
+        desaId: desaId || undefined,
+        page,
+        pageSize,
+      }),
+  });
+
+  const { data: history = [] } = useQuery({
+    queryKey: ['doc-history', selectedDoc?.id],
+    queryFn: () => documentService.getDocumentLoanHistory(selectedDoc!.id),
+    enabled: Boolean(selectedDoc?.id),
+  });
+
+  const docs = result?.data ?? [];
+  const totalCount = result?.count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Pencarian & Katalog Arsip</h1>
+        <p className="text-sm text-slate-500">
+          Cari dokumen SU, BT, GU, dan PBT berdasarkan nomor dokumen, nomor hak, bidang, atau wilayah.
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Filter Pencarian</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="relative lg:col-span-2">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="No. Dokumen, No. Hak, No. Bidang..."
+                className="pl-9"
+              />
+            </div>
+
+            <Select
+              value={categoryId}
+              onChange={(e) => {
+                setCategoryId(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Semua Jenis Dokumen</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code} — {c.name}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value as DocumentStatus | '');
+                setPage(1);
+              }}
+            >
+              <option value="">Semua Status</option>
+              {STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              value={kecamatanId}
+              onChange={(e) => {
+                setKecamatanId(e.target.value);
+                setDesaId('');
+                setPage(1);
+              }}
+            >
+              <option value="">Semua Kecamatan</option>
+              {kecamatanList.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.nama_kecamatan}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <Select
+              value={desaId}
+              disabled={!kecamatanId}
+              onChange={(e) => {
+                setDesaId(e.target.value);
+                setPage(1);
+              }}
+              className="max-w-xs"
+            >
+              <option value="">
+                {kecamatanId ? 'Semua Desa di Kecamatan Ini' : 'Pilih Kecamatan Dahulu'}
+              </option>
+              {desaOptions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nama_desa} ({d.kode_desa})
+                </option>
+              ))}
+            </Select>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch('');
+                setCategoryId('');
+                setStatus('');
+                setKecamatanId('');
+                setDesaId('');
+                setPage(1);
+              }}
+            >
+              Reset Filter
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-600">
+                <tr>
+                  <th className="px-4 py-3">Jenis</th>
+                  <th className="px-4 py-3">Nomor Dokumen</th>
+                  <th className="px-4 py-3">No. Hak / Bidang</th>
+                  <th className="px-4 py-3">Desa / Kecamatan</th>
+                  <th className="px-4 py-3">Lokasi Rak</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {isLoading ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                      Memuat data dokumen...
+                    </td>
+                  </tr>
+                ) : docs.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                      Tidak ada dokumen yang sesuai kriteria pencarian.
+                    </td>
+                  </tr>
+                ) : (
+                  docs.map((doc) => (
+                    <tr key={doc.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3">
+                        <Badge variant="default">{doc.category?.code ?? '-'}</Badge>
+                      </td>
+                      <td className="px-4 py-3 font-semibold text-slate-900">{doc.document_number}</td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {[doc.hak_number, doc.bidang_number].filter(Boolean).join(' / ') || '-'}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {doc.desa_kelurahan}, {doc.kecamatan}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">{doc.storage_location}</td>
+                      <td className="px-4 py-3">
+                        <Badge variant={getStatusBadgeVariant(doc.status)}>{doc.status}</Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right space-x-2">
+                        <Button variant="outline" size="sm" onClick={() => setSelectedDoc(doc)}>
+                          <Eye className="h-3.5 w-3.5" />
+                          Detail
+                        </Button>
+                        {doc.status === 'Tersedia' && (
+                          <Button
+                            variant="gold"
+                            size="sm"
+                            onClick={() => navigate(`/loans/request?docId=${doc.id}`)}
+                          >
+                            <FilePlus2 className="h-3.5 w-3.5" />
+                            Pinjam
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+            <span>
+              Menampilkan {docs.length} dari {totalCount} dokumen
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <span>
+                Hal {page} / {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Detail Modal */}
+      <Dialog open={Boolean(selectedDoc)} onOpenChange={(open) => !open && setSelectedDoc(null)}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Detail Dokumen Arsip</DialogTitle>
+          </DialogHeader>
+          {selectedDoc && (
+            <div className="space-y-4 text-sm">
+              <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+                <div>
+                  <p className="text-xs text-slate-500">Nomor Dokumen</p>
+                  <p className="font-semibold text-brand-navy">{selectedDoc.document_number}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Jenis</p>
+                  <p className="font-medium">{selectedDoc.category?.name}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Nomor Hak</p>
+                  <p className="font-medium">{selectedDoc.hak_number || '-'}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Nomor Bidang</p>
+                  <p className="font-medium">{selectedDoc.bidang_number || '-'}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Desa / Kecamatan</p>
+                  <p className="font-medium">
+                    {selectedDoc.desa_kelurahan}, {selectedDoc.kecamatan}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Tahun & Lokasi Rak</p>
+                  <p className="font-medium">
+                    {selectedDoc.document_year || '-'} • {selectedDoc.storage_location}
+                  </p>
+                </div>
+              </div>
+
+              {selectedDoc.notes && (
+                <div>
+                  <p className="text-xs font-medium text-slate-500">Keterangan</p>
+                  <p className="mt-1 rounded-md border border-slate-200 p-2.5 text-slate-700 whitespace-pre-line">
+                    {selectedDoc.notes}
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase text-slate-500">Riwayat Peminjaman Dokumen</p>
+                {history.length === 0 ? (
+                  <p className="text-xs text-slate-400">Belum pernah dipinjam.</p>
+                ) : (
+                  <div className="max-h-40 space-y-2 overflow-y-auto">
+                    {history.map((h: Record<string, unknown>) => {
+                      const trx = h.transaction as Record<string, unknown> | undefined;
+                      const borrower = trx?.borrower as { full_name?: string } | undefined;
+                      return (
+                        <div key={String(h.id)} className="flex items-center justify-between rounded border border-slate-100 px-3 py-2 text-xs">
+                          <div>
+                            <span className="font-semibold">{String(trx?.transaction_number ?? '-')}</span>
+                            <span className="ml-2 text-slate-500">{borrower?.full_name}</span>
+                          </div>
+                          <span className="text-slate-400">{formatDateTime(String(h.created_at))}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
