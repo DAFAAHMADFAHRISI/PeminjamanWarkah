@@ -4,15 +4,10 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { ArchiveX, Download, Edit, FileSpreadsheet, Paperclip, Plus, Trash2, Upload } from 'lucide-react';
+import { ArchiveX, Download, Edit, Paperclip, Plus, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { documentService } from '@/services/documentService';
 import { wilayahService } from '@/services/wilayahService';
-import {
-  downloadDocumentImportTemplate,
-  parseDocumentSpreadsheet,
-  type ParsedImportRow,
-} from '@/utils/documentImport';
 import type { DocumentStatus, LandDocument } from '@/types/database';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -46,10 +41,6 @@ export function DocumentManagementPage() {
   const [attachDoc, setAttachDoc] = useState<LandDocument | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  const [importOpen, setImportOpen] = useState(false);
-  const [importRows, setImportRows] = useState<ParsedImportRow[]>([]);
-  const [parsingImport, setParsingImport] = useState(false);
-
   const { data: categories = [] } = useQuery({
     queryKey: ['document-categories'],
     queryFn: () => documentService.getCategories(),
@@ -58,11 +49,6 @@ export function DocumentManagementPage() {
   const { data: kecamatanList = [] } = useQuery({
     queryKey: ['wilayah-kecamatan'],
     queryFn: () => wilayahService.getKecamatanList(),
-  });
-
-  const { data: allDesaList = [] } = useQuery({
-    queryKey: ['wilayah-desa-all'],
-    queryFn: () => wilayahService.getDesaList(),
   });
 
   const { data: result, isLoading } = useQuery({
@@ -198,59 +184,6 @@ export function DocumentManagementPage() {
     }
   };
 
-  const handleSpreadsheetPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setParsingImport(true);
-    try {
-      const parsed = await parseDocumentSpreadsheet(file, categories, allDesaList);
-      setImportRows(parsed);
-      if (parsed.length === 0) {
-        toast.warning('File tidak berisi baris data');
-      }
-    } catch (err) {
-      toast.error('Gagal membaca file Excel/CSV', {
-        description: err instanceof Error ? err.message : 'Format file tidak didukung',
-      });
-    } finally {
-      setParsingImport(false);
-      e.target.value = '';
-    }
-  };
-
-  const validImportRows = importRows.filter((r) => !r.error && r.categoryId && r.desaId);
-
-  const importMutation = useMutation({
-    mutationFn: () =>
-      documentService.bulkImportDocuments(
-        validImportRows.map((r) => ({
-          category_id: r.categoryId!,
-          desa_id: r.desaId!,
-          document_number: r.documentNumber,
-          hak_number: r.hakNumber,
-          bidang_number: r.bidangNumber,
-          document_year: r.documentYear,
-          storage_location: r.storageLocation,
-          status: r.status,
-          notes: r.notes,
-          created_by: user!.id,
-        }))
-      ),
-    onSuccess: (count) => {
-      toast.success(`${count} dokumen berhasil diimpor ke database!`);
-      setImportOpen(false);
-      setImportRows([]);
-      queryClient.invalidateQueries({ queryKey: ['documents-manage'] });
-      queryClient.invalidateQueries({ queryKey: ['documents-search'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-all-docs'] });
-    },
-    onError: (err: Error) => {
-      toast.error('Gagal mengimpor data', {
-        description: err.message,
-      });
-    },
-  });
-
   const docs = result?.data ?? [];
 
   return (
@@ -258,18 +191,12 @@ export function DocumentManagementPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Manajemen Dokumen Arsip</h1>
-          <p className="text-sm text-slate-500">Tambah, perbarui, impor Excel/CSV, kelola lampiran, dan atur ketersediaan arsip.</p>
+          <p className="text-sm text-slate-500">Tambah, perbarui, kelola lampiran, dan atur ketersediaan arsip.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setImportOpen(true)}>
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-            Import Excel / CSV
-          </Button>
-          <Button variant="gold" onClick={openCreate}>
-            <Plus className="h-4 w-4" />
-            Tambah Dokumen
-          </Button>
-        </div>
+        <Button variant="gold" onClick={openCreate}>
+          <Plus className="h-4 w-4" />
+          Tambah Dokumen
+        </Button>
       </div>
 
       <div className="flex items-center gap-3">
@@ -511,105 +438,6 @@ export function DocumentManagementPage() {
                 ))
               )}
             </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Bulk Import Excel / CSV Dialog */}
-      <Dialog open={importOpen} onOpenChange={setImportOpen}>
-        <DialogContent className="max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>Import Massal Dokumen dari Excel / CSV</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
-              <div className="text-xs text-slate-600">
-                <p className="font-semibold text-slate-800">Unggah file Spreadsheet (.xlsx, .xls, .csv)</p>
-                <p className="mt-0.5">
-                  Kolom yang didukung: <code>Jenis</code>, <code>Nomor Dokumen</code>, <code>Nomor Hak</code>,{' '}
-                  <code>Kode Desa</code> / <code>Desa</code>, <code>Kecamatan</code>, <code>Tahun</code>, <code>Lokasi Rak</code>.
-                </p>
-              </div>
-              <Button type="button" variant="outline" size="sm" onClick={downloadDocumentImportTemplate}>
-                <Download className="h-3.5 w-3.5" />
-                Unduh Template Excel
-              </Button>
-            </div>
-
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-white p-5 text-sm font-medium text-slate-600 hover:border-brand-navy hover:text-brand-navy">
-              <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
-              {parsingImport ? 'Membaca file...' : 'Pilih File Excel / CSV untuk Pratinjau'}
-              <input
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                className="hidden"
-                onChange={handleSpreadsheetPick}
-                disabled={parsingImport}
-              />
-            </label>
-
-            {importRows.length > 0 && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span>
-                    Total dibaca: <strong>{importRows.length}</strong> baris • Siap impor:{' '}
-                    <strong className="text-emerald-700">{validImportRows.length}</strong> • Bermasalah:{' '}
-                    <strong className="text-red-600">{importRows.length - validImportRows.length}</strong>
-                  </span>
-                </div>
-
-                <div className="max-h-64 overflow-auto rounded-lg border border-slate-200">
-                  <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600">
-                      <tr>
-                        <th className="px-3 py-2">Baris</th>
-                        <th className="px-3 py-2">Jenis</th>
-                        <th className="px-3 py-2">Nomor Dokumen</th>
-                        <th className="px-3 py-2">No. Hak</th>
-                        <th className="px-3 py-2">Desa / Kecamatan</th>
-                        <th className="px-3 py-2">Validasi</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {importRows.map((r) => (
-                        <tr key={r.rowIndex} className={r.error ? 'bg-red-50/60' : ''}>
-                          <td className="px-3 py-2">{r.rowIndex}</td>
-                          <td className="px-3 py-2 font-semibold">{r.categoryCode}</td>
-                          <td className="px-3 py-2 font-medium">{r.documentNumber || '-'}</td>
-                          <td className="px-3 py-2">{r.hakNumber || '-'}</td>
-                          <td className="px-3 py-2">
-                            {r.desaLabel}, {r.kecamatanLabel}
-                          </td>
-                          <td className="px-3 py-2">
-                            {r.error ? (
-                              <span className="text-red-600 font-medium">{r.error}</span>
-                            ) : (
-                              <Badge variant="success">Valid</Badge>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={() => setImportRows([])}>
-                    Reset
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="default"
-                    disabled={validImportRows.length === 0 || importMutation.isPending}
-                    onClick={() => importMutation.mutate()}
-                  >
-                    {importMutation.isPending
-                      ? 'Mengimpor...'
-                      : `Simpan ${validImportRows.length} Data Valid`}
-                  </Button>
-                </div>
-              </div>
-            )}
           </div>
         </DialogContent>
       </Dialog>

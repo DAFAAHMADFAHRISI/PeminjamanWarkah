@@ -123,34 +123,6 @@ export const documentService = {
     return data as LandDocument;
   },
 
-  async bulkImportDocuments(
-    rows: Array<{
-      category_id: string;
-      desa_id: string;
-      document_number: string;
-      hak_number: string | null;
-      bidang_number: string | null;
-      document_year: number | null;
-      storage_location: string;
-      status: DocumentStatus;
-      notes: string | null;
-      created_by: string;
-    }>
-  ) {
-    let insertedCount = 0;
-    const chunkSize = 50;
-    for (let i = 0; i < rows.length; i += chunkSize) {
-      const chunk = rows.slice(i, i + chunkSize);
-      const { data, error } = await supabase
-        .from('documents')
-        .insert(chunk)
-        .select('id');
-      if (error) throw error;
-      insertedCount += (data ?? []).length;
-    }
-    return insertedCount;
-  },
-
   async updateDocument(
     id: string,
     payload: Partial<Omit<LandDocument, 'id' | 'created_at' | 'updated_at' | 'category' | 'desa'>>
