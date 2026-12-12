@@ -1,12 +1,38 @@
 import { useState } from 'react';
-import { Bell, Check, CheckCheck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Bell, Check, CheckCheck, ExternalLink } from 'lucide-react';
 import { useNotifications } from '@/hooks/useNotifications';
-import { formatDateTime } from '@/utils/format';
-import { cn } from '@/utils/format';
+import type { NotificationItem } from '@/types/database';
+import { formatDateTime, cn } from '@/utils/format';
+
+function getNotificationTarget(n: NotificationItem): string {
+  const refQuery = n.reference_id ? `?highlight=${n.reference_id}` : '';
+  switch (n.reference_type) {
+    case 'loan_request':
+      return `/loans/requests${refQuery}`;
+    case 'loan_transaction':
+      return `/loans/transactions${refQuery}`;
+    case 'document_return':
+      return `/loans/returns${refQuery}`;
+    case 'document':
+      return `/documents/search${refQuery}`;
+    default:
+      return '/dashboard';
+  }
+}
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
+
+  const handleNotificationClick = (n: NotificationItem) => {
+    if (!n.is_read) {
+      markAsRead(n.id);
+    }
+    setOpen(false);
+    navigate(getNotificationTarget(n));
+  };
 
   return (
     <div className="relative">
@@ -54,9 +80,15 @@ export function NotificationBell() {
                 notifications.map((n) => (
                   <div
                     key={n.id}
+                    onClick={() => handleNotificationClick(n)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') handleNotificationClick(n);
+                    }}
                     className={cn(
-                      'flex items-start gap-3 px-4 py-3 transition-colors',
-                      !n.is_read ? 'bg-sky-50/50' : 'bg-white hover:bg-slate-50'
+                      'flex cursor-pointer items-start gap-3 px-4 py-3 transition-colors',
+                      !n.is_read ? 'bg-sky-50/60 hover:bg-sky-100/60' : 'bg-white hover:bg-slate-50'
                     )}
                   >
                     <div
@@ -66,14 +98,20 @@ export function NotificationBell() {
                       )}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-slate-900">{n.title}</p>
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="text-xs font-semibold text-slate-900">{n.title}</p>
+                        <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />
+                      </div>
                       <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">{n.message}</p>
                       <p className="mt-1 text-[11px] text-slate-400">{formatDateTime(n.created_at)}</p>
                     </div>
                     {!n.is_read && (
                       <button
                         type="button"
-                        onClick={() => markAsRead(n.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          markAsRead(n.id);
+                        }}
                         title="Tandai sudah dibaca"
                         className="rounded p-1 text-slate-400 hover:bg-slate-200/60 hover:text-brand-navy"
                       >
