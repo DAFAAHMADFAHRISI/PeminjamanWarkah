@@ -103,6 +103,10 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
+  IF (SELECT auth.uid()) IS NULL OR current_user IN ('postgres', 'supabase_admin', 'service_role') THEN
+    RETURN NEW;
+  END IF;
+
   IF NOT private.is_admin() THEN
     IF NEW.role IS DISTINCT FROM OLD.role OR NEW.is_active IS DISTINCT FROM OLD.is_active THEN
       RAISE EXCEPTION 'Only administrators can change user role or active status';
