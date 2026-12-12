@@ -52,7 +52,8 @@ export function AppLayout() {
   const [quickSearch, setQuickSearch] = useState('');
   const navigate = useNavigate();
 
-  const filteredNav = NAV_ITEMS.filter((item) => (role ? item.roles.includes(role) : false));
+  const effectiveRole: UserRole = role ?? 'pegawai';
+  const filteredNav = NAV_ITEMS.filter((item) => item.roles.includes(effectiveRole));
 
   const handleQuickSearch = (e: React.FormEvent) => {
     e.preventDefault();

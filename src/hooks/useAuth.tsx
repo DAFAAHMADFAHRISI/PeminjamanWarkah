@@ -68,9 +68,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       if (nextSession?.user) {
-        fetchProfile(nextSession.user.id);
+        fetchProfile(nextSession.user.id).finally(() => {
+          if (mounted) setLoading(false);
+        });
       } else {
         setProfile(null);
+        if (mounted) setLoading(false);
       }
     });
 
