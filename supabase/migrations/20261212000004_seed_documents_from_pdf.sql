@@ -16,8 +16,8 @@ ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO public.app_settings (key, value, description)
 VALUES
-  ('institution_name', '"Kantor Pertanahan Kabupaten Sampang"', 'Nama instansi pada kop surat dan tanda terima digital'),
-  ('institution_address', '"Kabupaten Sampang, Jawa Timur"', 'Alamat instansi pada tanda terima digital'),
+  ('institution_name', '"Kantor Pertanahan Kabupaten Sampang (Kantah Sampang)"', 'Nama instansi pada kop surat dan tanda terima digital'),
+  ('institution_address', '"Jl. Jaksa Agung Suprapto No. 1A, Kabupaten Sampang, Jawa Timur"', 'Alamat instansi pada tanda terima digital'),
   ('default_loan_days', '7', 'Durasi peminjaman standar dalam hari kerja'),
   ('max_documents_per_request', '10', 'Maksimal dokumen per pengajuan peminjaman')
 ON CONFLICT (key) DO NOTHING;

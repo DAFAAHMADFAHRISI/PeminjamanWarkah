@@ -19,8 +19,8 @@ import { formatDate } from '@/utils/format';
 
 const requestSchema = z.object({
   categoryId: z.string().optional(),
-  kecamatanId: z.string().min(1, 'Kecamatan wajib dipilih'),
-  desaId: z.string().min(1, 'Desa wajib dipilih'),
+  kecamatanId: z.string().optional(),
+  desaId: z.string().optional(),
   documentNumberFilter: z.string().optional(),
   documentYearFilter: z.string().optional(),
   purpose: z.string().min(3, 'Tujuan peminjaman wajib diisi'),
@@ -67,8 +67,8 @@ export function LoanRequestCreatePage() {
   });
 
   const watchCategoryId = form.watch('categoryId');
-  const watchKecamatanId = form.watch('kecamatanId');
-  const watchDesaId = form.watch('desaId');
+  const watchKecamatanId = form.watch('kecamatanId') ?? '';
+  const watchDesaId = form.watch('desaId') ?? '';
   const watchDocNum = form.watch('documentNumberFilter') ?? '';
   const watchDocYear = form.watch('documentYearFilter') ?? '';
 
@@ -155,7 +155,7 @@ export function LoanRequestCreatePage() {
       toast.error('Pilih minimal satu dokumen yang tersedia');
       return;
     }
-    const valid = await form.trigger(['purpose', 'necessity', 'plannedReturnDate', 'kecamatanId', 'desaId']);
+    const valid = await form.trigger(['purpose', 'necessity', 'plannedReturnDate']);
     if (!valid) return;
 
     const today = new Date().toISOString().slice(0, 10);
@@ -194,31 +194,28 @@ export function LoanRequestCreatePage() {
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs">Kecamatan</Label>
+            <Label className="text-xs">Kecamatan (Opsional)</Label>
             <Select
               value={watchKecamatanId}
               onChange={(e) => {
-                form.setValue('kecamatanId', e.target.value, { shouldValidate: true });
-                form.setValue('desaId', '', { shouldValidate: false });
+                form.setValue('kecamatanId', e.target.value);
+                form.setValue('desaId', '');
               }}
             >
-              <option value="">-- Pilih Kecamatan --</option>
+              <option value="">Semua Kecamatan</option>
               {kecamatanList.map((k) => (
                 <option key={k.id} value={k.id}>
                   {k.nama_kecamatan}
                 </option>
               ))}
             </Select>
-            {form.formState.errors.kecamatanId && (
-              <p className="text-xs text-red-600">{form.formState.errors.kecamatanId.message}</p>
-            )}
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs">Desa / Kelurahan</Label>
+            <Label className="text-xs">Desa / Kelurahan (Opsional)</Label>
             <Select disabled={!watchKecamatanId} {...form.register('desaId')}>
               <option value="">
-                {watchKecamatanId ? '-- Pilih Desa --' : 'Pilih kecamatan dahulu'}
+                {watchKecamatanId ? 'Semua Desa' : 'Pilih kecamatan dahulu'}
               </option>
               {desaOptions.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -226,9 +223,6 @@ export function LoanRequestCreatePage() {
                 </option>
               ))}
             </Select>
-            {form.formState.errors.desaId && (
-              <p className="text-xs text-red-600">{form.formState.errors.desaId.message}</p>
-            )}
           </div>
 
           <div className="space-y-1">
