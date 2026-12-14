@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { formatDate, formatDateTime, isOverdue } from '@/utils/format';
 
 export function LoanTransactionsPage() {
-  const { user, role } = useAuth();
+  const { user, profile, role } = useAuth();
   const queryClient = useQueryClient();
   const isStaff = role === 'admin' || role === 'petugas';
 
@@ -38,19 +38,19 @@ export function LoanTransactionsPage() {
   });
 
   const openReceiptPreview = async (trx: LoanTransaction) => {
-    const doc = await generateReceiptPdf(trx);
+    const doc = await generateReceiptPdf(trx, profile);
     const blobUrl = doc.output('bloburl').toString();
     setPreviewTrx(trx);
     setPreviewPdfUrl(blobUrl);
   };
 
   const downloadReceipt = async (trx: LoanTransaction) => {
-    const doc = await generateReceiptPdf(trx);
+    const doc = await generateReceiptPdf(trx, profile);
     doc.save(`${trx.receipt?.receipt_number ?? trx.transaction_number}.pdf`);
   };
 
   const printReceipt = async (trx: LoanTransaction) => {
-    const doc = await generateReceiptPdf(trx);
+    const doc = await generateReceiptPdf(trx, profile);
     doc.autoPrint();
     window.open(doc.output('bloburl').toString(), '_blank', 'noopener,noreferrer');
   };

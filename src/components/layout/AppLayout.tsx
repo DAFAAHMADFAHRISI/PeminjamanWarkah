@@ -81,7 +81,7 @@ export function AppLayout() {
       >
         <div className={cn('flex items-center gap-3 min-w-0', isCollapsed && 'justify-center')}>
           <img
-            src="/logo-bpn.jpg"
+            src="/logo-bpn.png"
             alt="Logo Kantor Pertanahan Kabupaten Sampang"
             className="h-10 w-10 shrink-0 rounded-full border border-brand-gold/60 bg-white object-cover shadow-sm"
           />
