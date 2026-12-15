@@ -22,6 +22,7 @@ interface ReturnItemDraft {
 
 export function DocumentReturnsPage() {
   const queryClient = useQueryClient();
+  const [borrowerFilter, setBorrowerFilter] = useState('');
   const [activeTrx, setActiveTrx] = useState<LoanTransaction | null>(null);
   const [drafts, setDrafts] = useState<ReturnItemDraft[]>([]);
   const [uploadingDocId, setUploadingDocId] = useState<string | null>(null);
@@ -37,6 +38,16 @@ export function DocumentReturnsPage() {
   });
 
   const activeLoans = transactions.filter((t) => t.status === 'Dipinjam');
+  const borrowerOptions = Array.from(
+    new Map(
+      activeLoans
+        .filter((t) => t.borrower)
+        .map((t) => [t.borrower_id, t.borrower!.full_name])
+    ).entries()
+  );
+  const filteredActiveLoans = borrowerFilter
+    ? activeLoans.filter((t) => t.borrower_id === borrowerFilter)
+    : activeLoans;
 
   const openReturnDialog = (trx: LoanTransaction) => {
     const itemsToReturn = (trx.items ?? [])
@@ -100,8 +111,20 @@ export function DocumentReturnsPage() {
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Dokumen Sedang Dipinjam ({activeLoans.length})</CardTitle>
+        <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-3">
+          <CardTitle>Dokumen Sedang Dipinjam ({filteredActiveLoans.length})</CardTitle>
+          <Select
+            value={borrowerFilter}
+            onChange={(e) => setBorrowerFilter(e.target.value)}
+            className="h-9 w-64 text-xs"
+          >
+            <option value="">Semua Peminjam ({activeLoans.length})</option>
+            {borrowerOptions.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </Select>
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
@@ -122,14 +145,14 @@ export function DocumentReturnsPage() {
                       Memuat peminjaman aktif...
                     </td>
                   </tr>
-                ) : activeLoans.length === 0 ? (
+                ) : filteredActiveLoans.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
                       Tidak ada peminjaman aktif saat ini.
                     </td>
                   </tr>
                 ) : (
-                  activeLoans.map((trx) => {
+                  filteredActiveLoans.map((trx) => {
                     const overdue = isOverdue(trx.planned_return_date, trx.status);
                     return (
                       <tr key={trx.id} className="hover:bg-slate-50/70">

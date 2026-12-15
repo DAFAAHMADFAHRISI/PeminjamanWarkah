@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Download, FileText, HandHelping, Printer } from 'lucide-react';
+import { CalendarPlus, Download, FileText, HandHelping, Printer } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { loanService } from '@/services/loanService';
 import type { LoanTransaction } from '@/types/database';
@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge, getStatusBadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input, Label } from '@/components/ui/input';
 import { formatDate, formatDateTime, isOverdue } from '@/utils/format';
 
 export function LoanTransactionsPage() {
@@ -19,6 +20,10 @@ export function LoanTransactionsPage() {
 
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
   const [previewTrx, setPreviewTrx] = useState<LoanTransaction | null>(null);
+
+  const [extendTrx, setExtendTrx] = useState<LoanTransaction | null>(null);
+  const [newReturnDate, setNewReturnDate] = useState('');
+  const [extendReason, setExtendReason] = useState('');
 
   const { data: transactions = [], isLoading } = useQuery({
     queryKey: ['loan-transactions', isStaff ? 'all' : user?.id],
@@ -36,6 +41,29 @@ export function LoanTransactionsPage() {
     },
     onError: (err: Error) => toast.error('Gagal memproses penyerahan', { description: err.message }),
   });
+
+  const extendMutation = useMutation({
+    mutationFn: () => {
+      if (!extendTrx) throw new Error('Data tidak ditemukan');
+      return loanService.extendLoanReturnDate(extendTrx.id, newReturnDate, extendReason);
+    },
+    onSuccess: () => {
+      toast.success('Waktu peminjaman berhasil diperpanjang!');
+      setExtendTrx(null);
+      setExtendReason('');
+      queryClient.invalidateQueries({ queryKey: ['loan-transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['my-loan-transactions'] });
+    },
+    onError: (err: Error) => toast.error('Gagal memperpanjang waktu', { description: err.message }),
+  });
+
+  const openExtendDialog = (trx: LoanTransaction) => {
+    const baseDate = new Date(trx.planned_return_date);
+    baseDate.setDate(baseDate.getDate() + 3);
+    setNewReturnDate(baseDate.toISOString().slice(0, 10));
+    setExtendReason('');
+    setExtendTrx(trx);
+  };
 
   const openReceiptPreview = async (trx: LoanTransaction) => {
     const doc = await generateReceiptPdf(trx, profile);
@@ -134,6 +162,17 @@ export function LoanTransactionsPage() {
                               Serahkan Dokumen
                             </Button>
                           )}
+                          {trx.status === 'Dipinjam' && (trx.borrower_id === user?.id || isStaff) && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openExtendDialog(trx)}
+                              title="Perpanjang Waktu Peminjaman"
+                            >
+                              <CalendarPlus className="h-3.5 w-3.5 text-brand-navy" />
+                              Perpanjang
+                            </Button>
+                          )}
                           {trx.receipt && (
                             <>
                               <Button size="sm" variant="outline" onClick={() => openReceiptPreview(trx)} title="Preview Tanda Terima">
@@ -190,6 +229,52 @@ export function LoanTransactionsPage() {
                   </Button>
                 </div>
               )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Extend Return Date Modal */}
+      <Dialog open={Boolean(extendTrx)} onOpenChange={(o) => !o && setExtendTrx(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Perpanjang Waktu Peminjaman</DialogTitle>
+          </DialogHeader>
+          {extendTrx && (
+            <div className="space-y-4 text-sm">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                <p><strong>Nomor:</strong> {extendTrx.transaction_number}</p>
+                <p><strong>Waktu Kembali Saat Ini:</strong> {formatDate(extendTrx.planned_return_date)}</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Waktu Pengembalian Baru</Label>
+                <Input
+                  type="date"
+                  min={extendTrx.planned_return_date}
+                  value={newReturnDate}
+                  onChange={(e) => setNewReturnDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Alasan Perpanjangan (Opsional)</Label>
+                <Input
+                  value={extendReason}
+                  onChange={(e) => setExtendReason(e.target.value)}
+                  placeholder="Contoh: Pemeriksaan berkas masih berlangsung"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setExtendTrx(null)}>
+                  Batal
+                </Button>
+                <Button
+                  variant="gold"
+                  disabled={!newReturnDate || extendMutation.isPending}
+                  onClick={() => extendMutation.mutate()}
+                >
+                  {extendMutation.isPending ? 'Menyimpan...' : 'Simpan Perpanjangan'}
+                </Button>
+              </div>
             </div>
           )}
         </DialogContent>

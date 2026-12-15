@@ -22,7 +22,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { supabase } from '@/lib/supabase';
+import { documentService } from '@/services/documentService';
 import { loanService } from '@/services/loanService';
 import { adminService } from '@/services/adminService';
 import { wilayahService } from '@/services/wilayahService';
@@ -49,15 +49,9 @@ export function AdminDashboard() {
     enabled: Boolean(filterKecId),
   });
 
-  const { data: docs = [] } = useQuery({
-    queryKey: ['dashboard-all-docs'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('documents')
-        .select('id, status, desa_id, category:document_categories(code, name), desa:desa(id, nama_desa, kecamatan_id, kecamatan:kecamatan(id, nama_kecamatan))');
-      if (error) throw error;
-      return data ?? [];
-    },
+  const { data: docStats } = useQuery({
+    queryKey: ['dashboard-doc-stats'],
+    queryFn: () => documentService.getDocumentStats(),
   });
 
   const { data: requests = [] } = useQuery({
@@ -76,10 +70,11 @@ export function AdminDashboard() {
   });
 
   const countByCat = (code: string) =>
-    docs.filter((d) => (d.category as unknown as { code: string } | null)?.code === code).length;
+    docStats?.byCategory.find((c) => c.code === code)?.jumlah ?? 0;
 
-  const totalAvailable = docs.filter((d) => d.status === 'Tersedia').length;
-  const totalBorrowed = docs.filter((d) => d.status === 'Dipinjam').length;
+  const totalDocs = docStats?.total ?? 0;
+  const totalAvailable = docStats?.available ?? 0;
+  const totalBorrowed = docStats?.borrowed ?? 0;
   const totalOverdue = transactions.filter((t) => isOverdue(t.planned_return_date, t.status)).length;
 
   const categoryChartData = [
@@ -183,7 +178,7 @@ export function AdminDashboard() {
 
       {/* Primary KPI Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Total Dokumen" value={docs.length} icon={Archive} tone="navy" subtitle={`${totalAvailable} tersedia`} />
+        <StatCard title="Total Dokumen" value={totalDocs} icon={Archive} tone="navy" subtitle={`${totalAvailable} tersedia`} />
         <StatCard title="Dokumen Dipinjam" value={totalBorrowed} icon={ClipboardList} tone="sky" />
         <StatCard title="Total Pengajuan" value={requests.length} icon={FileText} tone="gold" subtitle={`${pendingRequests.length} menunggu persetujuan`} />
         <StatCard title="Pengembalian Terlambat" value={totalOverdue} icon={AlertTriangle} tone="red" />
@@ -263,7 +258,7 @@ export function AdminDashboard() {
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                 Ketersediaan Arsip
               </span>
-              <strong>{docs.length ? Math.round((totalAvailable / docs.length) * 100) : 0}% Tersedia</strong>
+              <strong>{totalDocs ? Math.round((totalAvailable / totalDocs) * 100) : 0}% Tersedia</strong>
             </div>
           </CardContent>
         </Card>

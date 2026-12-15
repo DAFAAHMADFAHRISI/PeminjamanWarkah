@@ -10,6 +10,8 @@ export interface DocumentFilter {
   search?: string;
   categoryId?: string;
   status?: DocumentStatus | '';
+  excludeArchived?: boolean;
+  documentYear?: string;
   kecamatanId?: string;
   desaId?: string;
   desa?: string;
@@ -45,6 +47,14 @@ export const documentService = {
     }
     if (filter.status) {
       query = query.eq('status', filter.status);
+    } else if (filter.excludeArchived) {
+      query = query.neq('status', 'Arsip Nonaktif');
+    }
+    if (filter.documentYear) {
+      const yr = Number(filter.documentYear);
+      if (!Number.isNaN(yr)) {
+        query = query.eq('document_year', yr);
+      }
     }
     if (filter.desaId) {
       query = query.eq('desa_id', filter.desaId);
@@ -84,10 +94,43 @@ export const documentService = {
     const { data, error } = await supabase
       .from('documents')
       .select('*, category:document_categories(*), desa:desa(*, kecamatan:kecamatan(*))')
-      .eq('status', 'Tersedia')
-      .order('document_number', { ascending: true });
+      .neq('status', 'Arsip Nonaktif')
+      .order('document_number', { ascending: true })
+      .limit(100);
     if (error) throw error;
     return (data ?? []) as LandDocument[];
+  },
+
+  async getDocumentStats() {
+    const categories = await this.getCategories();
+
+    const [totalRes, availRes, borrowedRes] = await Promise.all([
+      supabase.from('documents').select('*', { count: 'exact', head: true }),
+      supabase.from('documents').select('*', { count: 'exact', head: true }).eq('status', 'Tersedia'),
+      supabase.from('documents').select('*', { count: 'exact', head: true }).eq('status', 'Dipinjam'),
+    ]);
+
+    if (totalRes.error) throw totalRes.error;
+    if (availRes.error) throw availRes.error;
+    if (borrowedRes.error) throw borrowedRes.error;
+
+    const byCategory = await Promise.all(
+      categories.map(async (c) => {
+        const { count, error } = await supabase
+          .from('documents')
+          .select('*', { count: 'exact', head: true })
+          .eq('category_id', c.id);
+        if (error) throw error;
+        return { code: c.code, name: c.name, jumlah: count ?? 0 };
+      })
+    );
+
+    return {
+      total: totalRes.count ?? 0,
+      available: availRes.count ?? 0,
+      borrowed: borrowedRes.count ?? 0,
+      byCategory,
+    };
   },
 
   async getDocumentById(id: string): Promise<LandDocument> {
