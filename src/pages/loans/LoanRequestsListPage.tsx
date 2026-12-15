@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { CheckCircle2, XCircle, Ban } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { LoanDetailsDialog } from '@/components/loans/LoanDetailsDialog';
 import { loanService } from '@/services/loanService';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge, getStatusBadgeVariant } from '@/components/ui/badge';
@@ -13,17 +15,21 @@ import { formatDate, formatDateTime } from '@/utils/format';
 
 export function LoanRequestsListPage() {
   const { user, role } = useAuth();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const isStaff = role === 'admin' || role === 'petugas';
 
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [previewItemId, setPreviewItemId] = useState<string | null>(null);
 
   const { data: requests = [], isLoading } = useQuery({
     queryKey: ['loan-requests', isStaff ? 'all' : user?.id],
     queryFn: () => loanService.getLoanRequests(isStaff ? undefined : user?.id),
     enabled: Boolean(user?.id),
   });
+  const previewRequest = requests.find((request) => request.items?.some((item) => item.id === previewItemId));
+  const previewItem = previewRequest?.items?.find((item) => item.id === previewItemId);
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ['loan-requests'] });
@@ -101,7 +107,7 @@ export function LoanRequestsListPage() {
                   </tr>
                 ) : (
                   requests.map((req) => (
-                    <tr key={req.id} className="hover:bg-slate-50/70">
+                    <tr key={req.id} className={req.id === searchParams.get('ref') ? 'bg-sky-50' : 'hover:bg-slate-50/70'}>
                       <td className="px-4 py-3">
                         <p className="font-semibold text-brand-navy">{req.request_number}</p>
                         <p className="text-xs text-slate-400">{formatDateTime(req.request_date)}</p>
@@ -113,15 +119,26 @@ export function LoanRequestsListPage() {
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
                           {(req.items ?? []).map((item) => (
-                            <Badge key={item.id} variant="secondary">
-                              {item.document?.document_number}
-                            </Badge>
+                            <Button
+                              key={item.id}
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              aria-haspopup="dialog"
+                              aria-label={`Lihat detail surat ${item.document?.document_number ?? 'arsip'}`}
+                              onClick={() => setPreviewItemId(item.id)}
+                            >
+                              {item.document?.document_number ?? 'Lihat Surat'}
+                            </Button>
                           ))}
                         </div>
                       </td>
                       <td className="px-4 py-3">
                         <p className="text-slate-800">{req.purpose}</p>
-                        <p className="text-xs text-slate-500">Kembali: {formatDate(req.planned_return_date)}</p>
+                        <p className="text-xs text-slate-500">
+                          {(req.items ?? []).some((item) => item.planned_return_date && item.planned_return_date !== req.planned_return_date)
+                            ? 'Kembali paling awal: ' : 'Kembali: '}{formatDate(req.planned_return_date)}
+                        </p>
                         {req.rejection_reason && (
                           <p className="mt-1 text-xs text-red-600">Alasan tolak: {req.rejection_reason}</p>
                         )}
@@ -171,6 +188,18 @@ export function LoanRequestsListPage() {
           </div>
         </CardContent>
       </Card>
+
+      <LoanDetailsDialog
+        details={previewItem && previewRequest ? {
+          title: previewItem.document?.category?.name ?? 'Dokumen Arsip',
+          number: previewItem.document?.document_number ?? '—',
+          location: [previewItem.document?.desa_kelurahan, previewItem.document?.kecamatan].filter(Boolean).join(' · '),
+          purpose: previewItem.purpose ?? previewRequest.purpose,
+          plannedReturnDate: previewItem.planned_return_date ?? previewRequest.planned_return_date,
+          additionalNotes: previewItem.purpose ? previewItem.notes : previewItem.notes ?? previewRequest.additional_notes,
+        } : null}
+        onClose={() => setPreviewItemId(null)}
+      />
 
       {/* Reject Reason Modal */}
       <Dialog open={Boolean(rejectId)} onOpenChange={(o) => !o && setRejectId(null)}>

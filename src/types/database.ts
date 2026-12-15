@@ -117,6 +117,8 @@ export interface LoanRequestItem {
   id: string;
   loan_request_id: string;
   document_id: string;
+  purpose: string | null;
+  planned_return_date: string | null;
   notes: string | null;
   created_at: string;
   document?: LandDocument;
@@ -198,6 +200,25 @@ export interface Receipt {
   verification_token: string;
   pdf_path: string | null;
   created_at: string;
+}
+
+export interface VerifiedReceipt {
+  receipt_number: string;
+  issued_at: string;
+  transaction_number: string;
+  transaction_status: LoanTransactionStatus;
+  handed_over_at: string | null;
+  planned_return_date: string;
+  borrower_name: string;
+  borrower_unit: string | null;
+  officer_name: string;
+  documents: Array<{
+    document_number: string;
+    category_code: string;
+    category_name: string;
+    desa_kelurahan: string;
+    kecamatan: string;
+  }> | null;
 }
 
 export interface NotificationItem {

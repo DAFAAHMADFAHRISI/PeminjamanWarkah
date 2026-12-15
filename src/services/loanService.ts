@@ -1,10 +1,25 @@
 import { supabase } from '@/lib/supabase';
+import type { LoanCartEntry } from '@/utils/loanCart';
 import type {
   DocumentCondition,
   DocumentReturn,
   LoanRequest,
   LoanTransaction,
+  VerifiedReceipt,
 } from '@/types/database';
+
+const transactionSelect = `
+  *,
+  borrower:profiles!loan_transactions_borrower_id_fkey(id, full_name, nip, unit_kerja, email),
+  approver:profiles!loan_transactions_approved_by_fkey(id, full_name, nip),
+  handover_officer:profiles!loan_transactions_handed_over_by_fkey(id, full_name, nip),
+  loan_request:loan_requests(id, request_number, purpose, necessity),
+  items:loan_transaction_items(*, document:documents(*, category:document_categories(*)))
+`;
+
+function normalizeTransaction(row: Omit<LoanTransaction, 'receipt'> & { receipt?: LoanTransaction['receipt'] | LoanTransaction['receipt'][] }): LoanTransaction {
+  return { ...row, receipt: Array.isArray(row.receipt) ? (row.receipt[0] ?? null) : row.receipt };
+}
 
 export const loanService = {
   async getLoanRequests(onlyMineUserId?: string): Promise<LoanRequest[]> {
@@ -30,19 +45,14 @@ export const loanService = {
     return (data ?? []) as LoanRequest[];
   },
 
-  async submitLoanRequest(params: {
-    documentIds: string[];
-    purpose: string;
-    necessity: string;
-    plannedReturnDate: string;
-    additionalNotes?: string;
-  }): Promise<string> {
-    const { data, error } = await supabase.rpc('submit_loan_request', {
-      p_document_ids: params.documentIds,
-      p_purpose: params.purpose,
-      p_necessity: params.necessity,
-      p_planned_return_date: params.plannedReturnDate,
-      p_additional_notes: params.additionalNotes || null,
+  async submitLoanCart(items: LoanCartEntry[]): Promise<string> {
+    const { data, error } = await supabase.rpc('submit_loan_cart', {
+      p_items: items.map((item) => ({
+        document_id: item.documentId,
+        purpose: item.purpose,
+        planned_return_date: item.plannedReturnDate,
+        notes: item.additionalNotes || null,
+      })),
     });
     if (error) throw error;
     return data as string;
@@ -74,18 +84,7 @@ export const loanService = {
   async getLoanTransactions(onlyMineUserId?: string): Promise<LoanTransaction[]> {
     let query = supabase
       .from('loan_transactions')
-      .select(`
-        *,
-        borrower:profiles!loan_transactions_borrower_id_fkey(id, full_name, nip, unit_kerja, email),
-        approver:profiles!loan_transactions_approved_by_fkey(id, full_name, nip),
-        handover_officer:profiles!loan_transactions_handed_over_by_fkey(id, full_name, nip),
-        loan_request:loan_requests(id, request_number, purpose, necessity),
-        items:loan_transaction_items(
-          *,
-          document:documents(*, category:document_categories(*))
-        ),
-        receipt:receipts(*)
-      `)
+      .select(`${transactionSelect}, receipt:receipts(*)`)
       .order('created_at', { ascending: false });
 
     if (onlyMineUserId) {
@@ -94,10 +93,7 @@ export const loanService = {
 
     const { data, error } = await query;
     if (error) throw error;
-    return (data ?? []).map((row) => ({
-      ...row,
-      receipt: Array.isArray(row.receipt) ? (row.receipt[0] ?? null) : row.receipt,
-    })) as LoanTransaction[];
+    return (data ?? []).map(normalizeTransaction);
   },
 
   async handoverTransaction(transactionId: string, notes?: string): Promise<string> {
@@ -149,10 +145,19 @@ export const loanService = {
     return (data ?? []) as DocumentReturn[];
   },
 
-  async verifyReceiptToken(token: string) {
+  async verifyReceiptToken(token: string): Promise<VerifiedReceipt | null> {
     const { data, error } = await supabase.rpc('verify_receipt', { p_token: token });
     if (error) throw error;
-    const rows = data as Array<Record<string, unknown>>;
-    return rows?.[0] ?? null;
+    return (data as VerifiedReceipt[] | null)?.[0] ?? null;
+  },
+
+  async getReceiptTransaction(token: string): Promise<LoanTransaction | null> {
+    const { data, error } = await supabase
+      .from('loan_transactions')
+      .select(`${transactionSelect}, receipt:receipts!inner(*)`)
+      .eq('receipt.verification_token', token)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? normalizeTransaction(data) : null;
   },
 };

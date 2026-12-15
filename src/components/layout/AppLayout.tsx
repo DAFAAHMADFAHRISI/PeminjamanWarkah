@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Activity,
@@ -16,12 +16,13 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
-  Search,
   Settings,
+  ShoppingCart,
   Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useLoanCart } from '@/hooks/useLoanCart';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { cn } from '@/utils/format';
 import type { UserRole } from '@/types/database';
@@ -50,22 +51,12 @@ const NAV_ITEMS: NavItem[] = [
 
 export function AppLayout() {
   const { profile, role, signOut } = useAuth();
+  const { items } = useLoanCart();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [quickSearch, setQuickSearch] = useState('');
-  const navigate = useNavigate();
 
   const effectiveRole: UserRole = role ?? 'pegawai';
   const filteredNav = NAV_ITEMS.filter((item) => item.roles.includes(effectiveRole));
-
-  const handleQuickSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (quickSearch.trim()) {
-      navigate(`/documents/search?q=${encodeURIComponent(quickSearch.trim())}`);
-    } else {
-      navigate('/documents/search');
-    }
-  };
 
   const roleLabel =
     role === 'admin' ? 'Administrator' : role === 'petugas' ? 'Petugas Arsip' : 'Pegawai';
@@ -199,31 +190,30 @@ export function AppLayout() {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Navbar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b-2 border-brand-gold bg-white/95 px-4 backdrop-blur-sm sm:px-6 shadow-xs">
-          <div className="flex items-center gap-3 flex-1">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
-              aria-label="Buka menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b-2 border-brand-gold bg-white/95 px-4 backdrop-blur-sm sm:px-6 shadow-xs">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
+            aria-label="Buka menu"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
 
-            <form onSubmit={handleQuickSearch} className="relative w-full max-w-md hidden sm:block">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={quickSearch}
-                onChange={(e) => setQuickSearch(e.target.value)}
-                placeholder="Cari No. SU, BT, GU, PBT, No. Hak, atau Desa..."
-                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-navy focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-navy"
-              />
-            </form>
-          </div>
-
-          <div className="flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-3">
             <NotificationBell />
+            <NavLink
+              to="/loans/cart"
+              title="Keranjang Peminjaman"
+              aria-label={`Keranjang Peminjaman, ${items.length} surat`}
+              className={({ isActive }) => cn(
+                'relative grid h-10 w-10 place-items-center rounded-lg border text-brand-navy transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy',
+                isActive ? 'border-sky-200 bg-sky-50' : 'border-slate-200 bg-white'
+              )}
+            >
+              <ShoppingCart className="h-5 w-5" aria-hidden="true" />
+              {items.length > 0 && <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border border-white bg-brand-gold px-1 text-[10px] font-bold">{items.length > 99 ? '99+' : items.length}</span>}
+            </NavLink>
             <Link
               to="/profile"
               className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 transition-colors hover:bg-slate-50"

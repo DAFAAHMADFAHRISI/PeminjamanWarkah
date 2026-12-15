@@ -100,6 +100,16 @@ export const documentService = {
     return data as LandDocument;
   },
 
+  async getDocumentStatuses(ids: string[]): Promise<Partial<Record<string, DocumentStatus>>> {
+    const statuses: Partial<Record<string, DocumentStatus>> = {};
+    for (let offset = 0; offset < ids.length; offset += 100) {
+      const { data, error } = await supabase.from('documents').select('id, status').in('id', ids.slice(offset, offset + 100));
+      if (error) throw error;
+      for (const row of data ?? []) statuses[row.id] = row.status as DocumentStatus;
+    }
+    return statuses;
+  },
+
   async createDocument(payload: {
     category_id: string;
     desa_id: string;

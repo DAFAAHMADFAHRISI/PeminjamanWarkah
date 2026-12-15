@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Eye, FilePlus2, Search } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Eye, FilePlus2, Search } from 'lucide-react';
+import { toast } from 'sonner';
+import { LoanCartFormDialog } from '@/components/loans/LoanCartFormDialog';
+import { useLoanCart } from '@/hooks/useLoanCart';
 import { documentService } from '@/services/documentService';
 import { wilayahService } from '@/services/wilayahService';
 import type { DocumentStatus, LandDocument } from '@/types/database';
@@ -21,9 +24,37 @@ const STATUS_OPTIONS: DocumentStatus[] = [
   'Arsip Nonaktif',
 ];
 
-export function DocumentSearchPage() {
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: boolean }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { items, add } = useLoanCart();
+  const loanDocId = searchParams.get('docId');
+  const cartIds = new Set(items.map((item) => item.documentId));
+  const [loanDocument, setLoanDocument] = useState<LandDocument | null>(null);
+  const { data: linkedDocument, isError: linkedDocumentError } = useQuery({
+    queryKey: ['document', loanDocId],
+    queryFn: () => documentService.getDocumentById(loanDocId!),
+    enabled: Boolean(loanDocId),
+  });
+
+  function clearLoanLink() {
+    const next = new URLSearchParams(searchParams);
+    next.delete('docId');
+    setSearchParams(next, { replace: true });
+  }
+
+  useEffect(() => {
+    if (!loanDocId || (!linkedDocument && !linkedDocumentError)) return;
+    if (linkedDocument?.status !== 'Tersedia') {
+      toast.error('Dokumen tidak tersedia untuk ditambahkan.');
+    } else if (items.some((item) => item.documentId === linkedDocument.id)) {
+      toast.info('Surat ini sudah ada di keranjang.');
+    } else {
+      setLoanDocument(linkedDocument);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('docId');
+    setSearchParams(next, { replace: true });
+  }, [loanDocId, linkedDocument, linkedDocumentError, items, searchParams, setSearchParams]);
 
   const [search, setSearch] = useState(searchParams.get('q') ?? '');
   const [categoryId, setCategoryId] = useState('');
@@ -56,13 +87,14 @@ export function DocumentSearchPage() {
     enabled: Boolean(kecamatanId),
   });
 
-  const { data: result, isLoading } = useQuery({
-    queryKey: ['documents-search', search, categoryId, status, kecamatanId, desaId, page],
+  const effectiveStatus = availableOnly ? 'Tersedia' : status;
+  const { data: result, isLoading, isError } = useQuery({
+    queryKey: ['documents-search', search, categoryId, effectiveStatus, kecamatanId, desaId, page],
     queryFn: () =>
       documentService.searchDocuments({
         search,
         categoryId,
-        status,
+        status: effectiveStatus,
         kecamatanId: kecamatanId || undefined,
         desaId: desaId || undefined,
         page,
@@ -83,9 +115,9 @@ export function DocumentSearchPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Pencarian & Katalog Arsip</h1>
+        <h1 className="text-2xl font-bold text-slate-900">{availableOnly ? 'Ajukan Peminjaman Dokumen' : 'Pencarian & Katalog Arsip'}</h1>
         <p className="text-sm text-slate-500">
-          Cari dokumen SU, BT, GU, dan PBT berdasarkan nomor dokumen, nomor hak, bidang, atau wilayah.
+          Cari surat, klik Pinjam untuk mengisi formulir per surat, lalu simpan ke keranjang.
         </p>
       </div>
 
@@ -124,7 +156,8 @@ export function DocumentSearchPage() {
             </Select>
 
             <Select
-              value={status}
+              value={effectiveStatus}
+              disabled={availableOnly}
               onChange={(e) => {
                 setStatus(e.target.value as DocumentStatus | '');
                 setPage(1);
@@ -214,6 +247,8 @@ export function DocumentSearchPage() {
                       Memuat data dokumen...
                     </td>
                   </tr>
+                ) : isError ? (
+                  <tr><td colSpan={7} className="px-4 py-8 text-center text-red-600">Gagal memuat dokumen. Coba muat ulang halaman.</td></tr>
                 ) : docs.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
@@ -242,11 +277,16 @@ export function DocumentSearchPage() {
                           <Eye className="h-3.5 w-3.5" />
                           Detail
                         </Button>
-                        {doc.status === 'Tersedia' && (
+                        {cartIds.has(doc.id) ? (
+                          <Button variant="outline" size="sm" disabled><Check className="h-3.5 w-3.5" />Di Keranjang</Button>
+                        ) : doc.status === 'Tersedia' && (
                           <Button
                             variant="gold"
                             size="sm"
-                            onClick={() => navigate(`/loans/request?docId=${doc.id}`)}
+                            onClick={() => {
+                              if (loanDocId) clearLoanLink();
+                              setLoanDocument(doc);
+                            }}
                           >
                             <FilePlus2 className="h-3.5 w-3.5" />
                             Pinjam
@@ -288,6 +328,19 @@ export function DocumentSearchPage() {
           </div>
         </CardContent>
       </Card>
+
+      {loanDocument && (
+        <LoanCartFormDialog
+          key={loanDocument.id}
+          document={loanDocument}
+          onClose={() => setLoanDocument(null)}
+          onSave={(entry) => {
+            add(entry);
+            setLoanDocument(null);
+            toast.success('Surat dan detail peminjaman disimpan ke keranjang.');
+          }}
+        />
+      )}
 
       {/* Detail Modal */}
       <Dialog open={Boolean(selectedDoc)} onOpenChange={(open) => !open && setSelectedDoc(null)}>
