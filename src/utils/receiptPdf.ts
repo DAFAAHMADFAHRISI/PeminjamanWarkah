@@ -161,10 +161,10 @@ export async function generateReceiptPdf(
     { maxWidth: pageWidth - 30 }
   );
 
-  // QR Code for verification
+  // QR Code for verification & PDF access
   const token = transaction.receipt?.verification_token;
   const verifyUrl = token
-    ? `${window.location.origin}/verify-receipt/${token}`
+    ? `${window.location.origin}/verify-receipt/${token}?format=pdf`
     : `${window.location.origin}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, { width: 140, margin: 1 });
 

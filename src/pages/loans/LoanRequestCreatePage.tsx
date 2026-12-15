@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Check, Eye, FilePlus2, Search } from 'lucide-react';
+import { Check, Eye, FilePlus2, Lock, Search } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import { documentService } from '@/services/documentService';
 import { loanService } from '@/services/loanService';
 import { wilayahService } from '@/services/wilayahService';
@@ -13,7 +14,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Badge, getStatusBadgeVariant } from '@/components/ui/badge';
+import type { LandDocument } from '@/types/database';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatDate } from '@/utils/format';
 
@@ -24,20 +26,28 @@ const requestSchema = z.object({
   documentNumberFilter: z.string().optional(),
   documentYearFilter: z.string().optional(),
   purpose: z.string().min(3, 'Tujuan peminjaman wajib diisi'),
-  necessity: z.string().min(3, 'Keperluan peminjaman wajib diisi'),
-  plannedReturnDate: z.string().min(1, 'Rencana tanggal pengembalian wajib diisi'),
+  plannedReturnDate: z.string().min(1, 'Waktu pengembalian wajib diisi'),
   additionalNotes: z.string().optional(),
 });
 
 type RequestFormValues = z.infer<typeof requestSchema>;
 
 export function LoanRequestCreatePage() {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedDocsMap, setSelectedDocsMap] = useState<Record<string, LandDocument>>({});
+  const [docPage, setDocPage] = useState(1);
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  const { data: quota = { used: 0, max: 5 } } = useQuery({
+    queryKey: ['user-quota', user?.id],
+    queryFn: () => loanService.getUserQuotaStatus(user!.id),
+    enabled: Boolean(user?.id),
+  });
 
   const { data: categories = [] } = useQuery({
     queryKey: ['document-categories'],
@@ -47,11 +57,6 @@ export function LoanRequestCreatePage() {
   const { data: kecamatanList = [] } = useQuery({
     queryKey: ['wilayah-kecamatan'],
     queryFn: () => wilayahService.getKecamatanList(),
-  });
-
-  const { data: availableDocs = [], isLoading } = useQuery({
-    queryKey: ['available-documents'],
-    queryFn: () => documentService.getAllAvailableDocuments(),
   });
 
   const form = useForm<RequestFormValues>({
@@ -72,31 +77,60 @@ export function LoanRequestCreatePage() {
   const watchDocNum = form.watch('documentNumberFilter') ?? '';
   const watchDocYear = form.watch('documentYearFilter') ?? '';
 
+  const { data: searchResult, isLoading } = useQuery({
+    queryKey: [
+      'request-documents-search',
+      watchCategoryId,
+      watchKecamatanId,
+      watchDesaId,
+      watchDocNum,
+      watchDocYear,
+      docPage,
+    ],
+    queryFn: () =>
+      documentService.searchDocuments({
+        categoryId: watchCategoryId || undefined,
+        kecamatanId: watchKecamatanId || undefined,
+        desaId: watchDesaId || undefined,
+        search: watchDocNum.trim() || undefined,
+        documentYear: watchDocYear.trim() || undefined,
+        excludeArchived: true,
+        page: docPage,
+        pageSize: 20,
+      }),
+  });
+
+  const allDocs = searchResult?.data ?? [];
+  const totalDocsCount = searchResult?.count ?? 0;
+  const totalDocPages = Math.max(1, Math.ceil(totalDocsCount / 20));
+
   const { data: desaOptions = [] } = useQuery({
     queryKey: ['wilayah-desa-options', watchKecamatanId],
-    queryFn: () => wilayahService.getDesaList(watchKecamatanId!),
+    queryFn: () => wilayahService.getDesaList(watchKecamatanId),
     enabled: Boolean(watchKecamatanId),
   });
 
   useEffect(() => {
     const docId = searchParams.get('docId');
-    if (docId && availableDocs.length > 0) {
-      const target = availableDocs.find((d) => d.id === docId);
-      if (target) {
-        setSelectedIds((prev) => (prev.includes(docId) ? prev : [...prev, docId]));
-        if (target.category_id) form.setValue('categoryId', target.category_id);
-        if (target.desa?.kecamatan_id) form.setValue('kecamatanId', target.desa.kecamatan_id);
-        if (target.desa_id) form.setValue('desaId', target.desa_id);
-      }
+    if (docId) {
+      documentService.getDocumentById(docId).then((target) => {
+        if (target && target.status === 'Tersedia') {
+          setSelectedIds((prev) => (prev.includes(docId) ? prev : [...prev, docId]));
+          setSelectedDocsMap((prev) => ({ ...prev, [docId]: target }));
+          if (target.category_id) form.setValue('categoryId', target.category_id);
+          if (target.desa?.kecamatan_id) form.setValue('kecamatanId', target.desa.kecamatan_id);
+          if (target.desa_id) form.setValue('desaId', target.desa_id);
+        }
+      }).catch(() => {});
     }
-  }, [searchParams, availableDocs, form]);
+  }, [searchParams, form]);
 
   const submitMutation = useMutation({
     mutationFn: (values: RequestFormValues) =>
       loanService.submitLoanRequest({
         documentIds: selectedIds,
         purpose: values.purpose,
-        necessity: values.necessity,
+        necessity: values.purpose,
         plannedReturnDate: values.plannedReturnDate,
         additionalNotes: values.additionalNotes,
       }),
@@ -105,6 +139,7 @@ export function LoanRequestCreatePage() {
       queryClient.invalidateQueries({ queryKey: ['loan-requests'] });
       queryClient.invalidateQueries({ queryKey: ['my-loan-requests'] });
       queryClient.invalidateQueries({ queryKey: ['available-documents'] });
+      queryClient.invalidateQueries({ queryKey: ['user-quota'] });
       navigate('/loans/requests');
     },
     onError: (err: Error) => {
@@ -112,39 +147,25 @@ export function LoanRequestCreatePage() {
     },
   });
 
-  const toggleDoc = (id: string) => {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  const remainingQuota = Math.max(0, quota.max - quota.used);
+
+  const toggleDoc = (doc: LandDocument) => {
+    if (doc.status !== 'Tersedia') return;
+    setSelectedIds((prev) => {
+      if (prev.includes(doc.id)) {
+        return prev.filter((item) => item !== doc.id);
+      }
+      if (prev.length >= remainingQuota) {
+        toast.warning(`Kuota peminjaman maksimal ${quota.max} dokumen (sisa kuota: ${remainingQuota})`);
+        return prev;
+      }
+      setSelectedDocsMap((m) => ({ ...m, [doc.id]: doc }));
+      return [...prev, doc.id];
+    });
   };
 
-  const filteredDocs = useMemo(() => {
-    return availableDocs.filter((d) => {
-      if (watchCategoryId && d.category_id !== watchCategoryId) return false;
-      if (watchKecamatanId) {
-        const docKecId = d.desa?.kecamatan_id;
-        if (docKecId && docKecId !== watchKecamatanId) return false;
-        if (!docKecId) {
-          const kecName = kecamatanList.find((k) => k.id === watchKecamatanId)?.nama_kecamatan;
-          if (kecName && d.kecamatan?.toLowerCase() !== kecName.toLowerCase()) return false;
-        }
-      }
-      if (watchDesaId && d.desa_id !== watchDesaId) return false;
-      if (watchDocNum.trim()) {
-        const q = watchDocNum.trim().toLowerCase();
-        if (
-          !d.document_number.toLowerCase().includes(q) &&
-          !(d.hak_number ?? '').toLowerCase().includes(q)
-        ) {
-          return false;
-        }
-      }
-      if (watchDocYear.trim()) {
-        if (String(d.document_year ?? '') !== watchDocYear.trim()) return false;
-      }
-      return true;
-    });
-  }, [availableDocs, watchCategoryId, watchKecamatanId, watchDesaId, watchDocNum, watchDocYear, kecamatanList]);
-
-  const selectedDocs = availableDocs.filter((d) => selectedIds.includes(d.id));
+  const filteredDocs = allDocs;
+  const selectedDocs = selectedIds.map((id) => selectedDocsMap[id]).filter(Boolean);
   const formValues = form.watch();
 
   const selectedKecName = kecamatanList.find((k) => k.id === watchKecamatanId)?.nama_kecamatan;
@@ -155,12 +176,16 @@ export function LoanRequestCreatePage() {
       toast.error('Pilih minimal satu dokumen yang tersedia');
       return;
     }
-    const valid = await form.trigger(['purpose', 'necessity', 'plannedReturnDate']);
+    if (selectedIds.length > remainingQuota) {
+      toast.error(`Sisa kuota peminjaman Anda hanya ${remainingQuota} dokumen`);
+      return;
+    }
+    const valid = await form.trigger(['purpose', 'plannedReturnDate']);
     if (!valid) return;
 
     const today = new Date().toISOString().slice(0, 10);
     if (form.getValues('plannedReturnDate') < today) {
-      form.setError('plannedReturnDate', { message: 'Tanggal pengembalian tidak boleh di masa lalu' });
+      form.setError('plannedReturnDate', { message: 'Waktu pengembalian tidak boleh di masa lalu' });
       return;
     }
     setPreviewOpen(true);
@@ -168,17 +193,25 @@ export function LoanRequestCreatePage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Ajukan Peminjaman Dokumen</h1>
-        <p className="text-sm text-slate-500">
-          Pilih jenis dokumen, kecamatan, dan desa untuk menyaring arsip tersedia, lalu lengkapi formulir pengajuan.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Ajukan Peminjaman Dokumen</h1>
+          <p className="text-sm text-slate-500">
+            Pilih dokumen yang berstatus Tersedia (filter bersifat opsional) lalu lengkapi detail pengajuan.
+          </p>
+        </div>
+        <div className="rounded-xl border border-brand-navy/20 bg-white px-4 py-2.5 text-sm shadow-xs">
+          <span className="text-slate-500">Kuota Peminjam: </span>
+          <strong className={remainingQuota === 0 ? 'text-red-600' : 'text-brand-navy'}>
+            {quota.used + selectedIds.length} / {quota.max} dokumen
+          </strong>
+        </div>
       </div>
 
-      {/* Cascading Filter Bar */}
+      {/* Optional Filter Bar */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">1. Filter Dokumen Berdasarkan Jenis & Wilayah</CardTitle>
+          <CardTitle className="text-base">1. Filter Dokumen (Opsional)</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="space-y-1">
@@ -253,18 +286,19 @@ export function LoanRequestCreatePage() {
         <Card className="lg:col-span-3">
           <CardHeader>
             <CardTitle className="text-base">
-              2. Pilih Dokumen Tersedia ({selectedIds.length} dipilih)
+              2. Daftar Dokumen ({selectedIds.length} dipilih)
             </CardTitle>
           </CardHeader>
           <CardContent className="max-h-[420px] space-y-2 overflow-y-auto">
             {isLoading ? (
-              <p className="py-6 text-center text-sm text-slate-500">Memuat dokumen tersedia...</p>
+              <p className="py-6 text-center text-sm text-slate-500">Memuat daftar dokumen...</p>
             ) : filteredDocs.length === 0 ? (
               <p className="py-6 text-center text-sm text-slate-400">
-                Tidak ada dokumen tersedia untuk filter wilayah/nomor ini.
+                Tidak ada dokumen ditemukan untuk filter ini.
               </p>
             ) : (
               filteredDocs.map((doc) => {
+                const isAvailable = doc.status === 'Tersedia';
                 const isSelected = selectedIds.includes(doc.id);
                 const desaName = doc.desa?.nama_desa ?? doc.desa_kelurahan;
                 const kecName = doc.desa?.kecamatan?.nama_kecamatan ?? doc.kecamatan;
@@ -272,45 +306,83 @@ export function LoanRequestCreatePage() {
                   <button
                     key={doc.id}
                     type="button"
-                    onClick={() => toggleDoc(doc.id)}
+                    disabled={!isAvailable}
+                    onClick={() => toggleDoc(doc)}
                     className={`flex w-full items-center justify-between rounded-lg border p-3 text-left transition-all ${
-                      isSelected
+                      !isAvailable
+                        ? 'cursor-not-allowed border-slate-200 bg-slate-100/80 opacity-75'
+                        : isSelected
                         ? 'border-brand-navy bg-sky-50/70 ring-1 ring-brand-navy'
                         : 'border-slate-200 bg-white hover:bg-slate-50'
                     }`}
                   >
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="default">{doc.category?.code}</Badge>
-                        <span className="font-semibold text-slate-900 text-sm">{doc.document_number}</span>
+                        <span className="text-sm font-semibold text-slate-900">{doc.document_number}</span>
                         {doc.document_year && (
                           <span className="text-xs text-slate-400">({doc.document_year})</span>
                         )}
+                        <Badge variant={getStatusBadgeVariant(doc.status)}>
+                          {doc.status === 'Dipinjam' ? 'Sedang Dipinjam User Lain' : doc.status}
+                        </Badge>
                       </div>
                       <p className="mt-1 text-xs text-slate-500">
                         Desa {desaName}, Kec. {kecName} • Rak {doc.storage_location}
                       </p>
                     </div>
                     <div
-                      className={`flex h-6 w-6 items-center justify-center rounded-md border ${
-                        isSelected
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${
+                        !isAvailable
+                          ? 'border-slate-300 bg-slate-200 text-slate-500'
+                          : isSelected
                           ? 'border-brand-navy bg-brand-navy text-white'
                           : 'border-slate-300 bg-white'
                       }`}
                     >
-                      {isSelected && <Check className="h-4 w-4" />}
+                      {!isAvailable ? (
+                        <Lock className="h-3.5 w-3.5" />
+                      ) : (
+                        isSelected && <Check className="h-4 w-4" />
+                      )}
                     </div>
                   </button>
                 );
               })
             )}
           </CardContent>
+          <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+            <span>Total: {totalDocsCount} dokumen</span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={docPage <= 1}
+                onClick={() => setDocPage((p) => Math.max(1, p - 1))}
+              >
+                Prev
+              </Button>
+              <span>
+                Hal {docPage} / {totalDocPages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={docPage >= totalDocPages}
+                onClick={() => setDocPage((p) => Math.min(totalDocPages, p + 1))}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
         </Card>
 
         {/* Request Form */}
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle className="text-base">3. Detail Keperluan Peminjaman</CardTitle>
+            <CardTitle className="text-base">3. Detail Peminjaman</CardTitle>
           </CardHeader>
           <CardContent>
             <form className="space-y-4">
@@ -323,15 +395,7 @@ export function LoanRequestCreatePage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label>Keperluan / Dasar Kegiatan</Label>
-                <Input placeholder="Contoh: Pelayanan Roya / Pemecahan Sertipikat" {...form.register('necessity')} />
-                {form.formState.errors.necessity && (
-                  <p className="text-xs text-red-600">{form.formState.errors.necessity.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Rencana Tanggal Pengembalian</Label>
+                <Label>Waktu Pengembalian</Label>
                 <Input type="date" {...form.register('plannedReturnDate')} />
                 {form.formState.errors.plannedReturnDate && (
                   <p className="text-xs text-red-600">{form.formState.errors.plannedReturnDate.message}</p>
@@ -352,7 +416,7 @@ export function LoanRequestCreatePage() {
                   type="button"
                   variant="gold"
                   className="flex-1"
-                  disabled={submitMutation.isPending}
+                  disabled={submitMutation.isPending || remainingQuota === 0}
                   onClick={handlePreview}
                 >
                   <FilePlus2 className="h-4 w-4" />
@@ -361,6 +425,32 @@ export function LoanRequestCreatePage() {
               </div>
             </form>
           </CardContent>
+          <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+            <span>Total: {totalDocsCount} dokumen</span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={docPage <= 1}
+                onClick={() => setDocPage((p) => Math.max(1, p - 1))}
+              >
+                Prev
+              </Button>
+              <span>
+                Hal {docPage} / {totalDocPages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={docPage >= totalDocPages}
+                onClick={() => setDocPage((p) => Math.min(totalDocPages, p + 1))}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
         </Card>
       </div>
 
@@ -374,12 +464,11 @@ export function LoanRequestCreatePage() {
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 space-y-1.5">
               {(selectedKecName || selectedDesaName) && (
                 <p>
-                  <strong>Wilayah:</strong> Desa {selectedDesaName ?? '-'}, Kec. {selectedKecName ?? '-'}
+                  <strong>Wilayah Filter:</strong> Desa {selectedDesaName ?? '-'}, Kec. {selectedKecName ?? '-'}
                 </p>
               )}
-              <p><strong>Tujuan:</strong> {formValues.purpose}</p>
-              <p><strong>Keperluan:</strong> {formValues.necessity}</p>
-              <p><strong>Rencana Kembali:</strong> {formatDate(formValues.plannedReturnDate)}</p>
+              <p><strong>Tujuan Peminjaman:</strong> {formValues.purpose}</p>
+              <p><strong>Waktu Pengembalian:</strong> {formatDate(formValues.plannedReturnDate)}</p>
               {formValues.additionalNotes && <p><strong>Catatan:</strong> {formValues.additionalNotes}</p>}
             </div>
 

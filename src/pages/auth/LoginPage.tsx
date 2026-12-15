@@ -46,7 +46,7 @@ export function LoginPage() {
       <div className="mx-auto w-full max-w-md">
         <div className="mb-6 text-center">
           <img
-            src="/logo-bpn.jpg"
+            src="/logo-bpn.png"
             alt="Logo Kantor Pertanahan Kabupaten Sampang"
             className="mx-auto mb-3 h-16 w-16 rounded-full border-2 border-brand-gold bg-white object-cover shadow-lg"
           />
