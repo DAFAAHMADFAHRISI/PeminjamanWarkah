@@ -111,8 +111,9 @@ Jalankan file di `supabase/migrations/` secara berurutan di **Supabase → SQL E
 5. `20261212000002_seed_wilayah_sampang.sql`
 6. `20261212000004_seed_documents_from_pdf.sql`
 7. `20261212000005_grant_api_permissions.sql`
-8. `20261215000001_loan_cart_item_details.sql` (wajib agar tombol **Kirim Pengajuan** dari keranjang berfungsi)
-9. *(Opsional untuk akun cepat)* `supabase/create_users.sql`
+8. `20261215000001_extend_and_quota.sql` (kuota dan perpanjangan peminjaman)
+9. `20261215000002_loan_cart_item_details.sql` (wajib agar tombol **Kirim Pengajuan** dari keranjang berfungsi)
+10. *(Opsional untuk akun cepat)* `supabase/create_users.sql`
 
 Untuk database yang sudah digunakan, terapkan hanya migrasi baru yang belum terpasang. Setelah migrasi keranjang terpasang, keranjang disimpan per akun di browser; saat pengajuan dikirim, detail setiap surat disimpan di Supabase dalam satu pengajuan. Jika tanggal pengembalian berbeda, ringkasan transaksi memakai tanggal paling awal.
 

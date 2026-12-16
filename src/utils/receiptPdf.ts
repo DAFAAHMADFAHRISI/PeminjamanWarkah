@@ -40,7 +40,7 @@ async function loadImageAsDataUrl(src: string): Promise<string | null> {
 }
 
 function verificationUrl(token: string): string {
-  const path = `/verify-receipt/${encodeURIComponent(token)}`;
+  const path = `/verify-receipt/${encodeURIComponent(token)}?format=pdf`;
   const configured = import.meta.env.VITE_PUBLIC_APP_ORIGIN?.trim();
   if (configured) {
     try {
