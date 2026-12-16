@@ -47,6 +47,12 @@ export function LoginPage() {
     return <Navigate to="/dashboard" replace />;
   }
 
+  const switchMode = (nextMode: 'login' | 'register') => {
+    setMode(nextMode);
+    loginForm.reset({ fullName: '', password: '' });
+    registerForm.reset({ fullName: '', nip: '', unitKerja: '', email: '', password: '' });
+  };
+
   const onLogin = async (values: LoginValues) => {
     setSubmitting(true);
     const { error } = await signIn(values.fullName, values.password);
@@ -54,19 +60,23 @@ export function LoginPage() {
     if (error) {
       toast.error('Gagal Masuk', { description: error.message });
     } else {
+      loginForm.reset({ fullName: '', password: '' });
       toast.success('Berhasil masuk ke sistem');
     }
   };
 
   const onRegister = async (values: RegisterValues) => {
     setSubmitting(true);
-    const { error } = await signUp(values);
+    const { error, needsEmailConfirm } = await signUp(values);
     setSubmitting(false);
     if (error) {
       toast.error('Gagal Mendaftar', { description: error.message });
     } else {
+      registerForm.reset({ fullName: '', nip: '', unitKerja: '', email: '', password: '' });
       toast.success('Pendaftaran berhasil', {
-        description: 'Silakan masuk menggunakan Nama Lengkap dan kata sandi Anda.',
+        description: needsEmailConfirm
+          ? 'Cek email Anda untuk konfirmasi akun sebelum masuk (atau matikan Confirm email di Supabase).'
+          : 'Silakan masuk menggunakan Nama Lengkap dan kata sandi Anda.',
       });
       setMode('login');
     }
@@ -107,7 +117,7 @@ export function LoginPage() {
             <div className="flex rounded-lg bg-slate-100 p-1">
               <button
                 type="button"
-                onClick={() => setMode('login')}
+                onClick={() => switchMode('login')}
                 className={`flex-1 rounded-md py-1.5 text-sm font-medium transition-all ${
                   mode === 'login' ? 'bg-white text-brand-navy shadow-sm' : 'text-slate-600'
                 }`}
@@ -116,7 +126,7 @@ export function LoginPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setMode('register')}
+                onClick={() => switchMode('register')}
                 className={`flex-1 rounded-md py-1.5 text-sm font-medium transition-all ${
                   mode === 'register' ? 'bg-white text-brand-navy shadow-sm' : 'text-slate-600'
                 }`}

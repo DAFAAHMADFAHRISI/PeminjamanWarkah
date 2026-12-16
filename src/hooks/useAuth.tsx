@@ -17,7 +17,7 @@ interface AuthContextValue {
     fullName: string;
     nip?: string;
     unitKerja?: string;
-  }) => Promise<{ error: Error | null }>;
+  }) => Promise<{ error: Error | null; needsEmailConfirm?: boolean }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -111,6 +111,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: resolvedEmail as string,
       password,
     });
+    if (error?.message.toLowerCase().includes('email not confirmed')) {
+      return {
+        error: new Error(
+          'Email akun belum dikonfirmasi. Silakan cek email Anda atau nonaktifkan "Confirm email" di Supabase Authentication.'
+        ),
+      };
+    }
     return { error: error ? new Error(error.message) : null };
   };
 
@@ -121,7 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     nip?: string;
     unitKerja?: string;
   }) => {
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: params.email,
       password: params.password,
       options: {
@@ -132,7 +139,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
       },
     });
-    return { error: error ? new Error(error.message) : null };
+    return {
+      error: error ? new Error(error.message) : null,
+      needsEmailConfirm: Boolean(data.user && !data.session),
+    };
   };
 
   const signOut = async () => {
