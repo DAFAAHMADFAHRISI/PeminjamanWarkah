@@ -190,17 +190,30 @@ export function AppLayout() {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Navbar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b-2 border-brand-gold bg-white/95 px-4 backdrop-blur-sm sm:px-6 shadow-xs">
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
-            aria-label="Buka menu"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b-2 border-brand-gold bg-white/95 px-4 backdrop-blur-sm sm:px-6 shadow-xs">
+          <div className="flex items-center gap-3 flex-1">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
+              aria-label="Buka menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
 
-          <div className="ml-auto flex items-center gap-3">
+            {/* <form onSubmit={handleQuickSearch} className="relative w-full max-w-md hidden sm:block">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={quickSearch}
+                onChange={(e) => setQuickSearch(e.target.value)}
+                placeholder="Cari No. SU, BT, GU, PBT, No. Hak, atau Desa..."
+                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-navy focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-navy"
+              />
+            </form> */}
+          </div>
+
+          <div className="flex items-center gap-3">
             <NotificationBell />
             <NavLink
               to="/loans/cart"

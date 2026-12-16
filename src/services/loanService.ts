@@ -160,4 +160,52 @@ export const loanService = {
     if (error) throw error;
     return data ? normalizeTransaction(data) : null;
   },
+
+  async extendLoanReturnDate(transactionId: string, newReturnDate: string, reason?: string): Promise<void> {
+    const { error } = await supabase.rpc('extend_loan_return_date', {
+      p_transaction_id: transactionId,
+      p_new_return_date: newReturnDate,
+      p_reason: reason || null,
+    });
+    if (error) throw error;
+  },
+
+  async getUserQuotaStatus(userId: string): Promise<{ used: number; max: number }> {
+    const { data: setting } = await supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', 'max_active_loans_per_user')
+      .maybeSingle();
+
+    const max = setting?.value ? Number(setting.value) || 5 : 5;
+
+    const [{ data: activeTrx }, { data: pendingReq }] = await Promise.all([
+      supabase
+        .from('loan_transactions')
+        .select('id, items:loan_transaction_items(id, item_status)')
+        .eq('borrower_id', userId)
+        .in('status', ['Menunggu Penyerahan', 'Dipinjam']),
+      supabase
+        .from('loan_requests')
+        .select('id, items:loan_request_items(id)')
+        .eq('requester_id', userId)
+        .eq('status', 'Menunggu Persetujuan'),
+    ]);
+
+    const activeItems = (activeTrx ?? []).reduce(
+      (sum, t) =>
+        sum +
+        ((t.items as Array<{ item_status: string }> | undefined)?.filter((i) =>
+          ['Menunggu Penyerahan', 'Dipinjam'].includes(i.item_status)
+        ).length ?? 0),
+      0
+    );
+
+    const pendingItems = (pendingReq ?? []).reduce(
+      (sum, r) => sum + ((r.items as Array<unknown> | undefined)?.length ?? 0),
+      0
+    );
+
+    return { used: activeItems + pendingItems, max };
+  },
 };
