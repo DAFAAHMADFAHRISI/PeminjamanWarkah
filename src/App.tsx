@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '@/hooks/useAuth';
+import { LoanCartProvider } from '@/hooks/useLoanCart';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { LoginPage } from '@/pages/auth/LoginPage';
@@ -10,7 +11,7 @@ import { DashboardPage } from '@/pages/shared/DashboardPage';
 import { ProfilePage } from '@/pages/shared/ProfilePage';
 import { DocumentSearchPage } from '@/pages/documents/DocumentSearchPage';
 import { DocumentManagementPage } from '@/pages/documents/DocumentManagementPage';
-import { LoanRequestCreatePage } from '@/pages/loans/LoanRequestCreatePage';
+import { LoanCartPage } from '@/pages/loans/LoanCartPage';
 import { LoanRequestsListPage } from '@/pages/loans/LoanRequestsListPage';
 import { LoanTransactionsPage } from '@/pages/loans/LoanTransactionsPage';
 import { DocumentReturnsPage } from '@/pages/loans/DocumentReturnsPage';
@@ -39,12 +40,13 @@ export function App() {
             <Route path="/verify-receipt/:token" element={<VerifyReceiptPage />} />
 
             <Route element={<ProtectedRoute />}>
-              <Route element={<AppLayout />}>
+              <Route element={<LoanCartProvider><AppLayout /></LoanCartProvider>}>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/documents/search" element={<DocumentSearchPage />} />
-                <Route path="/loans/request" element={<LoanRequestCreatePage />} />
+                <Route path="/loans/request" element={<DocumentSearchPage availableOnly />} />
+                <Route path="/loans/cart" element={<LoanCartPage />} />
                 <Route path="/loans/requests" element={<LoanRequestsListPage />} />
                 <Route path="/loans/transactions" element={<LoanTransactionsPage />} />
 

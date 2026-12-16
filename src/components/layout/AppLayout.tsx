@@ -17,10 +17,12 @@ import {
   PanelLeftOpen,
   RotateCcw,
   Settings,
+  ShoppingCart,
   Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useLoanCart } from '@/hooks/useLoanCart';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { cn } from '@/utils/format';
 import type { UserRole } from '@/types/database';
@@ -49,6 +51,7 @@ const NAV_ITEMS: NavItem[] = [
 
 export function AppLayout() {
   const { profile, role, signOut } = useAuth();
+  const { items } = useLoanCart();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
@@ -201,6 +204,18 @@ export function AppLayout() {
 
           <div className="flex items-center gap-3">
             <NotificationBell />
+            <NavLink
+              to="/loans/cart"
+              title="Keranjang Peminjaman"
+              aria-label={`Keranjang Peminjaman, ${items.length} surat`}
+              className={({ isActive }) => cn(
+                'relative grid h-10 w-10 place-items-center rounded-lg border text-brand-navy transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy',
+                isActive ? 'border-sky-200 bg-sky-50' : 'border-slate-200 bg-white'
+              )}
+            >
+              <ShoppingCart className="h-5 w-5" aria-hidden="true" />
+              {items.length > 0 && <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border border-white bg-brand-gold px-1 text-[10px] font-bold">{items.length > 99 ? '99+' : items.length}</span>}
+            </NavLink>
             <Link
               to="/profile"
               className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 transition-colors hover:bg-slate-50"
