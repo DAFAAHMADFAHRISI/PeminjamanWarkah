@@ -93,8 +93,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const signIn = async (fullName: string, password: string) => {
+    const trimmed = fullName.trim();
+
+    const { data: resolvedEmail, error: lookupError } = await supabase.rpc(
+      'get_email_by_fullname',
+      { p_full_name: trimmed }
+    );
+    if (lookupError) {
+      return { error: new Error(lookupError.message) };
+    }
+    if (!resolvedEmail) {
+      return { error: new Error('Nama lengkap tidak ditemukan atau akun nonaktif') };
+    }
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: resolvedEmail as string,
+      password,
+    });
     return { error: error ? new Error(error.message) : null };
   };
 
