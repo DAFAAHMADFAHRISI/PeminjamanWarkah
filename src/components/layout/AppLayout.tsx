@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Activity,
   Archive,
   BarChart3,
   ClipboardCheck,
@@ -16,7 +15,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
-  Settings,
   ShoppingCart,
   Users,
   X,
@@ -37,16 +35,14 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard, roles: ['admin', 'petugas', 'pegawai'] },
   { label: 'Cari Dokumen', to: '/documents/search', icon: FileSearch, roles: ['admin', 'petugas'] },
-  { label: 'Manajemen Dokumen', to: '/documents', icon: FolderKanban, roles: ['admin', 'petugas'] },
-  { label: 'Ajukan Peminjaman', to: '/loans/request', icon: FilePlus2, roles: ['pegawai', 'admin'] },
+  { label: 'Manajemen Dokumen', to: '/documents', icon: FolderKanban, roles: ['petugas'] },
+  { label: 'Ajukan Peminjaman', to: '/loans/request', icon: FilePlus2, roles: ['pegawai'] },
   { label: 'Daftar Pengajuan', to: '/loans/requests', icon: ClipboardCheck, roles: ['admin', 'petugas', 'pegawai'] },
   { label: 'Penyerahan & Peminjaman', to: '/loans/transactions', icon: Archive, roles: ['admin', 'petugas', 'pegawai'] },
   { label: 'Pengembalian Arsip', to: '/loans/returns', icon: RotateCcw, roles: ['admin', 'petugas'] },
   { label: 'Laporan & Riwayat', to: '/reports', icon: BarChart3, roles: ['admin', 'petugas'] },
   { label: 'Manajemen Pengguna', to: '/admin/users', icon: Users, roles: ['admin'] },
   { label: 'Master Wilayah', to: '/admin/wilayah', icon: MapPin, roles: ['admin'] },
-  { label: 'Log Aktivitas', to: '/admin/logs', icon: Activity, roles: ['admin'] },
-  { label: 'Pengaturan', to: '/admin/settings', icon: Settings, roles: ['admin'] },
 ];
 
 export function AppLayout() {
