@@ -101,6 +101,7 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
         search,
         categoryId,
         status: effectiveStatus,
+        excludeArchived: !effectiveStatus,
         documentYear: documentYear || undefined,
         kecamatanId: kecamatanId || undefined,
         desaId: desaId || undefined,
