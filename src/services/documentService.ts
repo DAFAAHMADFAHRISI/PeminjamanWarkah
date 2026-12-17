@@ -20,6 +20,40 @@ export interface DocumentFilter {
   pageSize?: number;
 }
 
+/**
+ * Splits a search query into individual terms when separated by `/` (e.g. `00349 / 00295`),
+ * while preserving single document numbers that end with a 4-digit year (e.g. `.00100/2009`).
+ */
+function parseSearchTerms(raw: string): string[] {
+  const sanitized = raw.replace(/[,()]/g, ' ').trim();
+  if (!sanitized) return [];
+
+  const spaceSlashChunks = sanitized
+    .split(/\s+\/\s+/)
+    .map((chunk) => chunk.trim())
+    .filter(Boolean);
+
+  const terms: string[] = [];
+  for (const chunk of spaceSlashChunks) {
+    if (!chunk.includes('/')) {
+      terms.push(chunk);
+      continue;
+    }
+
+    const parts = chunk.split('/').map((part) => part.trim()).filter(Boolean);
+    const lastPart = parts[parts.length - 1] ?? '';
+    const isDocNumberWithYear = parts.length === 2 && /^(19|20)\d{2}$/.test(lastPart);
+
+    if (isDocNumberWithYear) {
+      terms.push(chunk);
+    } else {
+      terms.push(...parts);
+    }
+  }
+
+  return Array.from(new Set(terms));
+}
+
 export const documentService = {
   async getCategories(): Promise<DocumentCategory[]> {
     const { data, error } = await supabase
@@ -51,8 +85,9 @@ export const documentService = {
       query = query.neq('status', 'Arsip Nonaktif');
     }
     if (filter.documentYear) {
-      const yr = Number(filter.documentYear);
-      if (!Number.isNaN(yr)) {
+      const trimmedYear = filter.documentYear.trim();
+      const yr = Number(trimmedYear);
+      if (/^\d{4}$/.test(trimmedYear) && !Number.isNaN(yr)) {
         query = query.eq('document_year', yr);
       }
     }
@@ -76,10 +111,17 @@ export const documentService = {
       query = query.ilike('kecamatan', `%${filter.kecamatan}%`);
     }
     if (filter.search) {
-      const q = filter.search.trim();
-      query = query.or(
-        `document_number.ilike.%${q}%,hak_number.ilike.%${q}%,bidang_number.ilike.%${q}%,desa_kelurahan.ilike.%${q}%,kecamatan.ilike.%${q}%`
-      );
+      const terms = parseSearchTerms(filter.search);
+      if (terms.length > 0) {
+        const orClauses = terms.flatMap((q) => [
+          `document_number.ilike.%${q}%`,
+          `hak_number.ilike.%${q}%`,
+          `bidang_number.ilike.%${q}%`,
+          `desa_kelurahan.ilike.%${q}%`,
+          `kecamatan.ilike.%${q}%`,
+        ]);
+        query = query.or(orClauses.join(','));
+      }
     }
 
     const { data, error, count } = await query;

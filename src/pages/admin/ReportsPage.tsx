@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, FileSpreadsheet } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 import { loanService } from '@/services/loanService';
 import { documentService } from '@/services/documentService';
 import { exportTransactionsToExcel, exportTransactionsToPdf } from '@/utils/reportExport';
@@ -12,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Badge, getStatusBadgeVariant } from '@/components/ui/badge';
 
 export function ReportsPage() {
+  const { role } = useAuth();
+  const isAdmin = role === 'admin';
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [categoryCode, setCategoryCode] = useState('');
@@ -142,7 +145,7 @@ export function ReportsPage() {
       </Card>
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${isAdmin ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}`}>
         <Card className="p-4">
           <p className="text-xs text-slate-500">Total Peminjaman</p>
           <p className="mt-1 text-xl font-bold text-brand-navy">{filtered.length}</p>
@@ -155,14 +158,18 @@ export function ReportsPage() {
           <p className="text-xs text-slate-500">Terlambat</p>
           <p className="mt-1 text-xl font-bold text-red-600">{totalOverdue}</p>
         </Card>
-        <Card className="p-4">
-          <p className="text-xs text-slate-500">Dokumen Terpopuler</p>
-          <p className="mt-1 truncate text-sm font-bold text-slate-900">{topDoc}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-slate-500">Pegawai Teraktif</p>
-          <p className="mt-1 truncate text-sm font-bold text-slate-900">{topBorrower}</p>
-        </Card>
+        {!isAdmin && (
+          <>
+            <Card className="p-4">
+              <p className="text-xs text-slate-500">Dokumen Terpopuler</p>
+              <p className="mt-1 truncate text-sm font-bold text-slate-900">{topDoc}</p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-xs text-slate-500">Pegawai Teraktif</p>
+              <p className="mt-1 truncate text-sm font-bold text-slate-900">{topBorrower}</p>
+            </Card>
+          </>
+        )}
       </div>
 
       {/* Table */}
