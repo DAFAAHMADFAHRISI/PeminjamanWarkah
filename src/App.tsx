@@ -44,14 +44,18 @@ export function App() {
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
-                <Route path="/documents/search" element={<DocumentSearchPage />} />
-                <Route path="/loans/request" element={<DocumentSearchPage availableOnly />} />
-                <Route path="/loans/cart" element={<LoanCartPage />} />
                 <Route path="/loans/requests" element={<LoanRequestsListPage />} />
                 <Route path="/loans/transactions" element={<LoanTransactionsPage />} />
 
+                {/* Pegawai & Admin */}
+                <Route element={<ProtectedRoute allowedRoles={['pegawai', 'admin']} />}>
+                  <Route path="/loans/request" element={<DocumentSearchPage availableOnly />} />
+                  <Route path="/loans/cart" element={<LoanCartPage />} />
+                </Route>
+
                 {/* Staff only: Admin & Petugas */}
                 <Route element={<ProtectedRoute allowedRoles={['admin', 'petugas']} />}>
+                  <Route path="/documents/search" element={<DocumentSearchPage />} />
                   <Route path="/documents" element={<DocumentManagementPage />} />
                   <Route path="/loans/returns" element={<DocumentReturnsPage />} />
                   <Route path="/reports" element={<ReportsPage />} />
