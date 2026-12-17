@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronLeft, ChevronRight, Eye, FilePlus2, Search } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Eye, FilePlus2, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
+import { DocumentFormDialog } from '@/components/documents/DocumentFormDialog';
 import { LoanCartFormDialog } from '@/components/loans/LoanCartFormDialog';
+import { useAuth } from '@/hooks/useAuth';
 import { useLoanCart } from '@/hooks/useLoanCart';
 import { documentService } from '@/services/documentService';
 import { wilayahService } from '@/services/wilayahService';
@@ -26,7 +28,10 @@ const STATUS_OPTIONS: DocumentStatus[] = [
 
 export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { role } = useAuth();
   const { items, add } = useLoanCart();
+  const canAddDocument = role === 'admin' && !availableOnly;
+  const [createOpen, setCreateOpen] = useState(false);
   const loanDocId = searchParams.get('docId');
   const cartIds = new Set(items.map((item) => item.documentId));
   const [loanDocument, setLoanDocument] = useState<LandDocument | null>(null);
@@ -114,11 +119,19 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">{availableOnly ? 'Ajukan Peminjaman Dokumen' : 'Pencarian & Katalog Arsip'}</h1>
-        <p className="text-sm text-slate-500">
-          Cari surat, klik Pinjam untuk mengisi formulir per surat, lalu simpan ke keranjang.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">{availableOnly ? 'Ajukan Peminjaman Dokumen' : 'Pencarian & Katalog Arsip'}</h1>
+          <p className="text-sm text-slate-500">
+            Cari surat, klik Pinjam untuk mengisi formulir per surat, lalu simpan ke keranjang.
+          </p>
+        </div>
+        {canAddDocument && (
+          <Button variant="gold" onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Tambah Dokumen
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -416,6 +429,9 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
           )}
         </DialogContent>
       </Dialog>
+      {canAddDocument && (
+        <DocumentFormDialog open={createOpen} onOpenChange={setCreateOpen} />
+      )}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { AlertTriangle, Building, Edit, MapPin, Plus, Search } from 'lucide-react';
+import { AlertTriangle, Building, Edit, MapPin, Search } from 'lucide-react';
 import { wilayahService } from '@/services/wilayahService';
 import type { Desa, Kecamatan } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -59,12 +59,6 @@ export function WilayahManagementPage() {
   const kecForm = useForm<KecValues>({ resolver: zodResolver(kecSchema) });
   const desaForm = useForm<DesaValues>({ resolver: zodResolver(desaSchema) });
 
-  const openCreateKec = () => {
-    setEditingKec(null);
-    kecForm.reset({ kode_kecamatan: '', nama_kecamatan: '', needs_verification: false, verification_note: '' });
-    setKecModalOpen(true);
-  };
-
   const openEditKec = (kec: Kecamatan) => {
     setEditingKec(kec);
     kecForm.reset({
@@ -74,18 +68,6 @@ export function WilayahManagementPage() {
       verification_note: kec.verification_note ?? '',
     });
     setKecModalOpen(true);
-  };
-
-  const openCreateDesa = () => {
-    setEditingDesa(null);
-    desaForm.reset({
-      kode_desa: '',
-      nama_desa: '',
-      kecamatan_id: selectedKecId || kecamatanList[0]?.id || '',
-      needs_verification: false,
-      verification_note: '',
-    });
-    setDesaModalOpen(true);
   };
 
   const openEditDesa = (d: Desa) => {
@@ -101,22 +83,17 @@ export function WilayahManagementPage() {
   };
 
   const saveKecMutation = useMutation({
-    mutationFn: (v: KecValues) =>
-      editingKec
-        ? wilayahService.updateKecamatan(editingKec.id, {
-            kode_kecamatan: v.kode_kecamatan.trim(),
-            nama_kecamatan: v.nama_kecamatan.trim(),
-            needs_verification: Boolean(v.needs_verification),
-            verification_note: v.verification_note?.trim() || null,
-          })
-        : wilayahService.createKecamatan({
-            kode_kecamatan: v.kode_kecamatan.trim(),
-            nama_kecamatan: v.nama_kecamatan.trim(),
-            needs_verification: Boolean(v.needs_verification),
-            verification_note: v.verification_note?.trim() || null,
-          }),
+    mutationFn: (v: KecValues) => {
+      if (!editingKec) throw new Error('Kecamatan tidak dipilih');
+      return wilayahService.updateKecamatan(editingKec.id, {
+        kode_kecamatan: v.kode_kecamatan.trim(),
+        nama_kecamatan: v.nama_kecamatan.trim(),
+        needs_verification: Boolean(v.needs_verification),
+        verification_note: v.verification_note?.trim() || null,
+      });
+    },
     onSuccess: () => {
-      toast.success(editingKec ? 'Kecamatan diperbarui' : 'Kecamatan ditambahkan');
+      toast.success('Kecamatan diperbarui');
       queryClient.invalidateQueries({ queryKey: ['wilayah-kecamatan'] });
       queryClient.invalidateQueries({ queryKey: ['wilayah-desa'] });
       setKecModalOpen(false);
@@ -125,24 +102,18 @@ export function WilayahManagementPage() {
   });
 
   const saveDesaMutation = useMutation({
-    mutationFn: (v: DesaValues) =>
-      editingDesa
-        ? wilayahService.updateDesa(editingDesa.id, {
-            kode_desa: v.kode_desa.trim(),
-            nama_desa: v.nama_desa.trim(),
-            kecamatan_id: v.kecamatan_id,
-            needs_verification: Boolean(v.needs_verification),
-            verification_note: v.verification_note?.trim() || null,
-          })
-        : wilayahService.createDesa({
-            kode_desa: v.kode_desa.trim(),
-            nama_desa: v.nama_desa.trim(),
-            kecamatan_id: v.kecamatan_id,
-            needs_verification: Boolean(v.needs_verification),
-            verification_note: v.verification_note?.trim() || null,
-          }),
+    mutationFn: (v: DesaValues) => {
+      if (!editingDesa) throw new Error('Desa tidak dipilih');
+      return wilayahService.updateDesa(editingDesa.id, {
+        kode_desa: v.kode_desa.trim(),
+        nama_desa: v.nama_desa.trim(),
+        kecamatan_id: v.kecamatan_id,
+        needs_verification: Boolean(v.needs_verification),
+        verification_note: v.verification_note?.trim() || null,
+      });
+    },
     onSuccess: () => {
-      toast.success(editingDesa ? 'Desa diperbarui' : 'Desa ditambahkan');
+      toast.success('Desa diperbarui');
       queryClient.invalidateQueries({ queryKey: ['wilayah-desa'] });
       queryClient.invalidateQueries({ queryKey: ['wilayah-kecamatan'] });
       setDesaModalOpen(false);
@@ -168,16 +139,6 @@ export function WilayahManagementPage() {
           <p className="text-sm text-slate-500">
             {kecamatanList.length} Kecamatan • {totalDesaCount} Desa/Kelurahan terdaftar
           </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={openCreateKec}>
-            <Plus className="h-4 w-4" />
-            Tambah Kecamatan
-          </Button>
-          <Button variant="gold" onClick={openCreateDesa}>
-            <Plus className="h-4 w-4" />
-            Tambah Desa
-          </Button>
         </div>
       </div>
 
@@ -335,7 +296,7 @@ export function WilayahManagementPage() {
       <Dialog open={kecModalOpen} onOpenChange={setKecModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingKec ? 'Edit Kecamatan' : 'Tambah Kecamatan'}</DialogTitle>
+            <DialogTitle>Edit Kecamatan</DialogTitle>
           </DialogHeader>
           <form onSubmit={kecForm.handleSubmit((v) => saveKecMutation.mutate(v))} className="space-y-3.5">
             <div className="space-y-1">
@@ -370,7 +331,7 @@ export function WilayahManagementPage() {
       <Dialog open={desaModalOpen} onOpenChange={setDesaModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingDesa ? 'Edit Desa' : 'Tambah Desa'}</DialogTitle>
+            <DialogTitle>Edit Desa</DialogTitle>
           </DialogHeader>
           <form onSubmit={desaForm.handleSubmit((v) => saveDesaMutation.mutate(v))} className="space-y-3.5">
             <div className="space-y-1">
