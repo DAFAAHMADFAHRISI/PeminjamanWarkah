@@ -64,6 +64,7 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
   const [search, setSearch] = useState(searchParams.get('q') ?? '');
   const [categoryId, setCategoryId] = useState('');
   const [status, setStatus] = useState<DocumentStatus | ''>('');
+  const [documentYear, setDocumentYear] = useState('');
   const [kecamatanId, setKecamatanId] = useState('');
   const [desaId, setDesaId] = useState('');
   const [page, setPage] = useState(1);
@@ -94,12 +95,13 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
 
   const effectiveStatus = availableOnly ? 'Tersedia' : status;
   const { data: result, isLoading, isError } = useQuery({
-    queryKey: ['documents-search', search, categoryId, effectiveStatus, kecamatanId, desaId, page],
+    queryKey: ['documents-search', search, categoryId, effectiveStatus, documentYear, kecamatanId, desaId, page],
     queryFn: () =>
       documentService.searchDocuments({
         search,
         categoryId,
         status: effectiveStatus,
+        documentYear: documentYear || undefined,
         kecamatanId: kecamatanId || undefined,
         desaId: desaId || undefined,
         page,
@@ -148,7 +150,7 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                placeholder="No. Dokumen, No. Hak, No. Bidang..."
+                placeholder="No. Dokumen (.00100/2009), No. Hak (00349 / 00295)..."
                 className="pl-9"
               />
             </div>
@@ -202,24 +204,38 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <Select
-              value={desaId}
-              disabled={!kecamatanId}
-              onChange={(e) => {
-                setDesaId(e.target.value);
-                setPage(1);
-              }}
-              className="max-w-xs"
-            >
-              <option value="">
-                {kecamatanId ? 'Semua Desa di Kecamatan Ini' : 'Pilih Kecamatan Dahulu'}
-              </option>
-              {desaOptions.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nama_desa} ({d.kode_desa})
+            <div className="flex flex-wrap items-center gap-3">
+              <Select
+                value={desaId}
+                disabled={!kecamatanId}
+                onChange={(e) => {
+                  setDesaId(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full sm:w-64"
+              >
+                <option value="">
+                  {kecamatanId ? 'Semua Desa di Kecamatan Ini' : 'Pilih Kecamatan Dahulu'}
                 </option>
-              ))}
-            </Select>
+                {desaOptions.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.nama_desa} ({d.kode_desa})
+                  </option>
+                ))}
+              </Select>
+              <Input
+                type="number"
+                min={1900}
+                max={2100}
+                value={documentYear}
+                onChange={(e) => {
+                  setDocumentYear(e.target.value.slice(0, 4));
+                  setPage(1);
+                }}
+                placeholder="Filter Tahun (mis. 2009)"
+                className="w-full sm:w-48"
+              />
+            </div>
             <Button
               variant="ghost"
               size="sm"
@@ -227,6 +243,7 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
                 setSearch('');
                 setCategoryId('');
                 setStatus('');
+                setDocumentYear('');
                 setKecamatanId('');
                 setDesaId('');
                 setPage(1);
