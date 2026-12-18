@@ -12,6 +12,7 @@ export interface DocumentFilter {
   status?: DocumentStatus | '';
   excludeArchived?: boolean;
   documentYear?: string;
+  storageLocation?: string;
   kecamatanId?: string;
   desaId?: string;
   desa?: string;
@@ -89,6 +90,12 @@ export const documentService = {
       const yr = Number(trimmedYear);
       if (/^\d{4}$/.test(trimmedYear) && !Number.isNaN(yr)) {
         query = query.eq('document_year', yr);
+      }
+    }
+    if (filter.storageLocation) {
+      const rack = filter.storageLocation.trim();
+      if (rack) {
+        query = query.ilike('storage_location', `%${rack}%`);
       }
     }
     if (filter.desaId) {

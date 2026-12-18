@@ -65,6 +65,7 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
   const [categoryId, setCategoryId] = useState('');
   const [status, setStatus] = useState<DocumentStatus | ''>('');
   const [documentYear, setDocumentYear] = useState('');
+  const [storageLocation, setStorageLocation] = useState('');
   const [kecamatanId, setKecamatanId] = useState('');
   const [desaId, setDesaId] = useState('');
   const [page, setPage] = useState(1);
@@ -95,7 +96,7 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
 
   const effectiveStatus = availableOnly ? 'Tersedia' : status;
   const { data: result, isLoading, isError } = useQuery({
-    queryKey: ['documents-search', search, categoryId, effectiveStatus, documentYear, kecamatanId, desaId, page],
+    queryKey: ['documents-search', search, categoryId, effectiveStatus, documentYear, storageLocation, kecamatanId, desaId, page],
     queryFn: () =>
       documentService.searchDocuments({
         search,
@@ -103,6 +104,7 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
         status: effectiveStatus,
         excludeArchived: !effectiveStatus,
         documentYear: documentYear || undefined,
+        storageLocation: !availableOnly ? storageLocation || undefined : undefined,
         kecamatanId: kecamatanId || undefined,
         desaId: desaId || undefined,
         page,
@@ -236,6 +238,17 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
                 placeholder="Filter Tahun (mis. 2009)"
                 className="w-full sm:w-48"
               />
+              {!availableOnly && (
+                <Input
+                  value={storageLocation}
+                  onChange={(e) => {
+                    setStorageLocation(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Filter Rak (mis. Rak 2)"
+                  className="w-full sm:w-48"
+                />
+              )}
             </div>
             <Button
               variant="ghost"
@@ -245,6 +258,7 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
                 setCategoryId('');
                 setStatus('');
                 setDocumentYear('');
+                setStorageLocation('');
                 setKecamatanId('');
                 setDesaId('');
                 setPage(1);

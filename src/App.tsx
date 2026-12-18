@@ -10,7 +10,6 @@ import { VerifyReceiptPage } from '@/pages/shared/VerifyReceiptPage';
 import { DashboardPage } from '@/pages/shared/DashboardPage';
 import { ProfilePage } from '@/pages/shared/ProfilePage';
 import { DocumentSearchPage } from '@/pages/documents/DocumentSearchPage';
-import { DocumentManagementPage } from '@/pages/documents/DocumentManagementPage';
 import { LoanCartPage } from '@/pages/loans/LoanCartPage';
 import { LoanRequestsListPage } from '@/pages/loans/LoanRequestsListPage';
 import { LoanTransactionsPage } from '@/pages/loans/LoanTransactionsPage';
@@ -53,11 +52,6 @@ export function App() {
                 {/* Pegawai & Admin */}
                 <Route element={<ProtectedRoute allowedRoles={['pegawai', 'admin']} />}>
                   <Route path="/loans/cart" element={<LoanCartPage />} />
-                </Route>
-
-                {/* Petugas only */}
-                <Route element={<ProtectedRoute allowedRoles={['petugas']} />}>
-                  <Route path="/documents" element={<DocumentManagementPage />} />
                 </Route>
 
                 {/* Staff only: Admin & Petugas */}
