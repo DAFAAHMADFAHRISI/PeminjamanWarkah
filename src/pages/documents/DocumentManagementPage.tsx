@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArchiveX, Download, Edit, Paperclip, Plus, Trash2, Upload } from 'lucide-react';
-import { DocumentFormDialog } from '@/components/documents/DocumentFormDialog';
+import { ArchiveX, Download, Edit, Paperclip, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { documentService } from '@/services/documentService';
+import { DocumentFormDialog } from '@/components/documents/DocumentFormDialog';
 import type { LandDocument } from '@/types/database';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -17,7 +17,6 @@ export function DocumentManagementPage() {
   const { user, role } = useAuth();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [formOpen, setFormOpen] = useState(false);
   const [editingDoc, setEditingDoc] = useState<LandDocument | null>(null);
   const [attachDoc, setAttachDoc] = useState<LandDocument | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -32,16 +31,6 @@ export function DocumentManagementPage() {
     queryFn: () => documentService.getAttachments(attachDoc!.id),
     enabled: Boolean(attachDoc?.id),
   });
-
-  const openCreate = () => {
-    setEditingDoc(null);
-    setFormOpen(true);
-  };
-
-  const openEdit = (doc: LandDocument) => {
-    setEditingDoc(doc);
-    setFormOpen(true);
-  };
 
   const archiveMutation = useMutation({
     mutationFn: (id: string) => documentService.archiveDocument(id),
@@ -97,12 +86,8 @@ export function DocumentManagementPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Manajemen Dokumen Arsip</h1>
-          <p className="text-sm text-slate-500">Tambah, perbarui, kelola lampiran, dan atur ketersediaan arsip.</p>
+          <p className="text-sm text-slate-500">Perbarui dokumen, kelola lampiran, dan atur ketersediaan arsip. Untuk menambah dokumen, buka Cari Dokumen.</p>
         </div>
-        <Button variant="gold" onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Tambah Dokumen
-        </Button>
       </div>
 
       <div className="flex items-center gap-3">
@@ -158,7 +143,7 @@ export function DocumentManagementPage() {
                         <Button variant="outline" size="sm" onClick={() => setAttachDoc(doc)} title="Lampiran">
                           <Paperclip className="h-3.5 w-3.5" />
                         </Button>
-                        <Button variant="outline" size="sm" onClick={() => openEdit(doc)} title="Edit">
+                        <Button variant="outline" size="sm" onClick={() => setEditingDoc(doc)} title="Edit">
                           <Edit className="h-3.5 w-3.5" />
                         </Button>
                         {doc.status !== 'Arsip Nonaktif' && (
@@ -195,7 +180,9 @@ export function DocumentManagementPage() {
         </CardContent>
       </Card>
 
-      <DocumentFormDialog open={formOpen} onOpenChange={setFormOpen} editingDoc={editingDoc} />
+      {editingDoc && (
+        <DocumentFormDialog open onOpenChange={(open) => { if (!open) setEditingDoc(null); }} editingDoc={editingDoc} />
+      )}
 
       {/* Attachments Dialog */}
       <Dialog open={Boolean(attachDoc)} onOpenChange={(o) => !o && setAttachDoc(null)}>
