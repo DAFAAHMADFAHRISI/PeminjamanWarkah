@@ -30,7 +30,7 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
   const [searchParams, setSearchParams] = useSearchParams();
   const { role } = useAuth();
   const { items, add } = useLoanCart();
-  const canAddDocument = role === 'admin' && !availableOnly;
+  const canAddDocument = !availableOnly && (role === 'admin' || role === 'petugas');
   const [createOpen, setCreateOpen] = useState(false);
   const loanDocId = searchParams.get('docId');
   const cartIds = new Set(items.map((item) => item.documentId));
@@ -130,10 +130,17 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
           </p>
         </div>
         {canAddDocument && (
-          <Button variant="gold" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Tambah Dokumen
-          </Button>
+          <DocumentFormDialog
+            open={createOpen}
+            onOpenChange={setCreateOpen}
+            onSaved={() => setPage(1)}
+            trigger={(
+              <Button type="button" variant="gold">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Tambah Dokumen
+              </Button>
+            )}
+          />
         )}
       </div>
 
@@ -447,9 +454,6 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
           )}
         </DialogContent>
       </Dialog>
-      {canAddDocument && (
-        <DocumentFormDialog open={createOpen} onOpenChange={setCreateOpen} />
-      )}
     </div>
   );
 }
