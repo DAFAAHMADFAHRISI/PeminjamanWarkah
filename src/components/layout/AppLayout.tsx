@@ -233,7 +233,7 @@ export function AppLayout() {
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
-            className="mx-auto max-w-7xl"
+            className="w-full"
           >
             <Outlet />
           </motion.div>
