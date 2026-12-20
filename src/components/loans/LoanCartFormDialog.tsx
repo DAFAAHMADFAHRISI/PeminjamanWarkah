@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FileText, ShoppingCart } from 'lucide-react';
+import { FileText, Send, ShoppingCart } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -9,11 +9,19 @@ import { createLoanCartEntry, loanDate, loanDetailsSchema, type LoanCartEntry, t
 
 interface Props {
   document: LandDocument;
+  mode?: 'cart' | 'direct';
+  isSubmitting?: boolean;
   onSave: (entry: LoanCartEntry) => void;
   onClose: () => void;
 }
 
-export function LoanCartFormDialog({ document, onSave, onClose }: Props) {
+export function LoanCartFormDialog({
+  document,
+  mode = 'cart',
+  isSubmitting = false,
+  onSave,
+  onClose,
+}: Props) {
   const { register, handleSubmit, setError, formState: { errors } } = useForm<LoanDetails>({
     resolver: zodResolver(loanDetailsSchema),
     defaultValues: { purpose: '', plannedReturnDate: loanDate(7), additionalNotes: '' },
@@ -31,8 +39,12 @@ export function LoanCartFormDialog({ document, onSave, onClose }: Props) {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader className="pr-5">
-          <DialogTitle>Formulir Peminjaman Surat</DialogTitle>
-          <DialogDescription>Isi detail surat ini sebelum menyimpannya ke keranjang.</DialogDescription>
+          <DialogTitle>{mode === 'direct' ? 'Ajukan Peminjaman Surat' : 'Formulir Peminjaman Surat'}</DialogTitle>
+          <DialogDescription>
+            {mode === 'direct'
+              ? 'Isi detail peminjaman untuk langsung mengirim pengajuan.'
+              : 'Isi detail surat ini sebelum menyimpannya ke keranjang.'}
+          </DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
           <FileText className="h-5 w-5 shrink-0 text-brand-navy" />
@@ -57,8 +69,20 @@ export function LoanCartFormDialog({ document, onSave, onClose }: Props) {
             <Textarea id="loan-notes" maxLength={500} placeholder="Catatan untuk petugas arsip..." {...register('additionalNotes')} />
           </div>
           <div className="flex flex-wrap justify-end gap-2">
-            <DialogClose asChild><Button type="button" variant="outline">Batal</Button></DialogClose>
-            <Button type="submit" variant="gold"><ShoppingCart className="h-4 w-4" />Simpan ke Keranjang</Button>
+            <DialogClose asChild><Button type="button" variant="outline" disabled={isSubmitting}>Batal</Button></DialogClose>
+            <Button type="submit" variant="gold" disabled={isSubmitting}>
+              {mode === 'direct' ? (
+                <>
+                  <Send className="h-4 w-4" />
+                  {isSubmitting ? 'Mengirim...' : 'Ajukan Peminjaman'}
+                </>
+              ) : (
+                <>
+                  <ShoppingCart className="h-4 w-4" />
+                  Simpan ke Keranjang
+                </>
+              )}
+            </Button>
           </div>
         </form>
       </DialogContent>

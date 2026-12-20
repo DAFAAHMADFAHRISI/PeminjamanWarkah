@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronLeft, ChevronRight, Eye, FilePlus2, Plus, Search } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, ChevronLeft, ChevronRight, Eye, FilePlus2, Plus, Search, ShoppingCart } from 'lucide-react';
 import { toast } from 'sonner';
 import { DocumentFormDialog } from '@/components/documents/DocumentFormDialog';
 import { LoanCartFormDialog } from '@/components/loans/LoanCartFormDialog';
 import { useAuth } from '@/hooks/useAuth';
 import { useLoanCart } from '@/hooks/useLoanCart';
 import { documentService } from '@/services/documentService';
+import { loanService } from '@/services/loanService';
 import { wilayahService } from '@/services/wilayahService';
 import type { DocumentStatus, LandDocument } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,12 +30,30 @@ const STATUS_OPTIONS: DocumentStatus[] = [
 export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { role } = useAuth();
+  const queryClient = useQueryClient();
   const { items, add } = useLoanCart();
+  const isEmployee = role === 'pegawai';
   const canAddDocument = !availableOnly && (role === 'admin' || role === 'petugas');
   const [createOpen, setCreateOpen] = useState(false);
   const loanDocId = searchParams.get('docId');
   const cartIds = new Set(items.map((item) => item.documentId));
   const [loanDocument, setLoanDocument] = useState<LandDocument | null>(null);
+  const [loanMode, setLoanMode] = useState<'cart' | 'direct'>('cart');
+
+  const directLoanMutation = useMutation({
+    mutationFn: (entry: Parameters<typeof loanService.submitLoanCart>[0][number]) =>
+      loanService.submitLoanCart([entry]),
+    onSuccess: () => {
+      for (const key of ['loan-requests', 'my-loan-requests', 'documents-search', 'user-quota']) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
+      setLoanDocument(null);
+      toast.success('Pengajuan peminjaman berhasil dikirim.');
+    },
+    onError: (err: Error) => {
+      toast.error('Gagal mengirim pengajuan', { description: err.message });
+    },
+  });
   const { data: linkedDocument, isError: linkedDocumentError } = useQuery({
     queryKey: ['document', loanDocId],
     queryFn: () => documentService.getDocumentById(loanDocId!),
@@ -128,7 +147,9 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
         <div>
           <h1 className="text-2xl font-bold text-slate-900">{availableOnly ? 'Ajukan Peminjaman Dokumen' : 'Pencarian & Katalog Arsip'}</h1>
           <p className="text-sm text-slate-500">
-            Cari surat, klik Pinjam untuk mengisi formulir per surat, lalu simpan ke keranjang.
+            {isEmployee
+              ? 'Klik Pinjam untuk langsung mengajukan peminjaman, atau klik ikon keranjang untuk mengumpulkan beberapa surat.'
+              : 'Cari surat, klik Pinjam untuk mengisi formulir per surat, lalu simpan ke keranjang.'}
           </p>
         </div>
         {canAddDocument && (
@@ -324,26 +345,71 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
                       <td className="px-4 py-3">
                         <Badge variant={getStatusBadgeVariant(doc.status)}>{doc.status}</Badge>
                       </td>
-                      <td className="px-4 py-3 text-right space-x-2">
-                        <Button variant="outline" size="sm" onClick={() => setSelectedDoc(doc)}>
-                          <Eye className="h-3.5 w-3.5" />
-                          Detail
-                        </Button>
-                        {cartIds.has(doc.id) ? (
-                          <Button variant="outline" size="sm" disabled><Check className="h-3.5 w-3.5" />Di Keranjang</Button>
-                        ) : doc.status === 'Tersedia' && (
-                          <Button
-                            variant="gold"
-                            size="sm"
-                            onClick={() => {
-                              if (loanDocId) clearLoanLink();
-                              setLoanDocument(doc);
-                            }}
-                          >
-                            <FilePlus2 className="h-3.5 w-3.5" />
-                            Pinjam
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button variant="outline" size="sm" onClick={() => setSelectedDoc(doc)}>
+                            <Eye className="h-3.5 w-3.5" />
+                            Detail
                           </Button>
-                        )}
+                          {isEmployee ? (
+                            doc.status === 'Tersedia' && (
+                              <>
+                                <Button
+                                  variant="gold"
+                                  size="sm"
+                                  onClick={() => {
+                                    if (loanDocId) clearLoanLink();
+                                    setLoanMode('direct');
+                                    setLoanDocument(doc);
+                                  }}
+                                >
+                                  <FilePlus2 className="h-3.5 w-3.5" />
+                                  Pinjam
+                                </Button>
+                                {cartIds.has(doc.id) ? (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled
+                                    title="Sudah di Keranjang"
+                                    aria-label="Sudah di Keranjang"
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    title="Tambah ke Keranjang"
+                                    aria-label={`Tambah ${doc.document_number} ke Keranjang`}
+                                    onClick={() => {
+                                      if (loanDocId) clearLoanLink();
+                                      setLoanMode('cart');
+                                      setLoanDocument(doc);
+                                    }}
+                                  >
+                                    <ShoppingCart className="h-3.5 w-3.5" />
+                                  </Button>
+                                )}
+                              </>
+                            )
+                          ) : cartIds.has(doc.id) ? (
+                            <Button variant="outline" size="sm" disabled><Check className="h-3.5 w-3.5" />Di Keranjang</Button>
+                          ) : doc.status === 'Tersedia' && (
+                            <Button
+                              variant="gold"
+                              size="sm"
+                              onClick={() => {
+                                if (loanDocId) clearLoanLink();
+                                setLoanMode('cart');
+                                setLoanDocument(doc);
+                              }}
+                            >
+                              <FilePlus2 className="h-3.5 w-3.5" />
+                              Pinjam
+                            </Button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -383,10 +449,16 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
 
       {loanDocument && (
         <LoanCartFormDialog
-          key={loanDocument.id}
+          key={`${loanDocument.id}-${loanMode}`}
           document={loanDocument}
+          mode={loanMode}
+          isSubmitting={directLoanMutation.isPending}
           onClose={() => setLoanDocument(null)}
           onSave={(entry) => {
+            if (loanMode === 'direct') {
+              directLoanMutation.mutate(entry);
+              return;
+            }
             add(entry);
             setLoanDocument(null);
             toast.success('Surat dan detail peminjaman disimpan ke keranjang.');
