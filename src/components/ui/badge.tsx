@@ -41,6 +41,7 @@ export function getStatusBadgeVariant(status: string): VariantProps<typeof badge
     case 'Dipinjam':
     case 'Menunggu Penyerahan':
       return 'info';
+    case 'Diajukan':
     case 'Menunggu Persetujuan':
     case 'Dalam Pemeriksaan':
     case 'Rusak Ringan':

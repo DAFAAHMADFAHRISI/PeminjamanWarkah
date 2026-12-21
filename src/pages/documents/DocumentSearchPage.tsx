@@ -329,7 +329,10 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
                     </td>
                   </tr>
                 ) : (
-                  docs.map((doc) => (
+                  docs.map((doc) => {
+                    const displayStatus =
+                      doc.status === 'Tersedia' && cartIds.has(doc.id) ? 'Diajukan' : doc.status;
+                    return (
                     <tr key={doc.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3">
                         <Badge variant="default">{doc.category?.code ?? '-'}</Badge>
@@ -343,7 +346,7 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
                       </td>
                       <td className="px-4 py-3 text-slate-600">{doc.storage_location}</td>
                       <td className="px-4 py-3">
-                        <Badge variant={getStatusBadgeVariant(doc.status)}>{doc.status}</Badge>
+                        <Badge variant={getStatusBadgeVariant(displayStatus)}>{displayStatus}</Badge>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-2">
@@ -351,7 +354,12 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
                             <Eye className="h-3.5 w-3.5" />
                             Detail
                           </Button>
-                          {isEmployee ? (
+                          {cartIds.has(doc.id) ? (
+                            <Button variant="outline" size="sm" disabled>
+                              <Check className="h-3.5 w-3.5" />
+                              Di Keranjang
+                            </Button>
+                          ) : isEmployee ? (
                             doc.status === 'Tersedia' && (
                               <>
                                 <Button
@@ -366,35 +374,21 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
                                   <FilePlus2 className="h-3.5 w-3.5" />
                                   Pinjam
                                 </Button>
-                                {cartIds.has(doc.id) ? (
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled
-                                    title="Sudah di Keranjang"
-                                    aria-label="Sudah di Keranjang"
-                                  >
-                                    <Check className="h-3.5 w-3.5" />
-                                  </Button>
-                                ) : (
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    title="Tambah ke Keranjang"
-                                    aria-label={`Tambah ${doc.document_number} ke Keranjang`}
-                                    onClick={() => {
-                                      if (loanDocId) clearLoanLink();
-                                      setLoanMode('cart');
-                                      setLoanDocument(doc);
-                                    }}
-                                  >
-                                    <ShoppingCart className="h-3.5 w-3.5" />
-                                  </Button>
-                                )}
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  title="Tambah ke Keranjang"
+                                  aria-label={`Tambah ${doc.document_number} ke Keranjang`}
+                                  onClick={() => {
+                                    if (loanDocId) clearLoanLink();
+                                    setLoanMode('cart');
+                                    setLoanDocument(doc);
+                                  }}
+                                >
+                                  <ShoppingCart className="h-3.5 w-3.5" />
+                                </Button>
                               </>
                             )
-                          ) : cartIds.has(doc.id) ? (
-                            <Button variant="outline" size="sm" disabled><Check className="h-3.5 w-3.5" />Di Keranjang</Button>
                           ) : doc.status === 'Tersedia' && (
                             <Button
                               variant="gold"
@@ -412,7 +406,8 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
                         </div>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
