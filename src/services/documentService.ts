@@ -43,7 +43,7 @@ function parseSearchTerms(raw: string): string[] {
 
     const parts = chunk.split('/').map((part) => part.trim()).filter(Boolean);
     const lastPart = parts[parts.length - 1] ?? '';
-    const isDocNumberWithYear = parts.length === 2 && /^(19|20)\d{2}$/.test(lastPart);
+    const isDocNumberWithYear = parts.length >= 2 && /^(19|20)\d{2}$/.test(lastPart);
 
     if (isDocNumberWithYear) {
       terms.push(chunk);
