@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { toast } from 'sonner';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
@@ -29,6 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const loadedUserIdRef = useRef<string | null>(null);
 
   const fetchProfile = async (userId: string) => {
     const { data, error } = await supabase
@@ -45,6 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (data) {
+      loadedUserIdRef.current = userId;
       setProfile(data as Profile);
     } else {
       console.warn('Profil belum ditemukan untuk user:', userId);
@@ -73,15 +75,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       if (nextSession?.user) {
+        if (event === 'TOKEN_REFRESHED' || loadedUserIdRef.current === nextSession.user.id) {
+          return;
+        }
         setLoading(true);
         fetchProfile(nextSession.user.id).finally(() => {
           if (mounted) setLoading(false);
         });
       } else {
+        loadedUserIdRef.current = null;
         setProfile(null);
         if (mounted) setLoading(false);
       }
