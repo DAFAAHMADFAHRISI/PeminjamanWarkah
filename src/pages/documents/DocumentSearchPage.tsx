@@ -113,7 +113,7 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
     enabled: Boolean(kecamatanId),
   });
 
-  const effectiveStatus = availableOnly ? 'Tersedia' : status;
+  const effectiveStatus = status;
   const { data: result, isLoading, isError } = useQuery({
     queryKey: ['documents-search', search, categoryId, effectiveStatus, documentYear, storageLocation, kecamatanId, desaId, page],
     queryFn: () =>
@@ -203,7 +203,6 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
 
             <Select
               value={effectiveStatus}
-              disabled={availableOnly}
               onChange={(e) => {
                 setStatus(e.target.value as DocumentStatus | '');
                 setPage(1);
