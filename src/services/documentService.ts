@@ -9,6 +9,7 @@ import type {
 export interface DocumentFilter {
   search?: string;
   categoryId?: string;
+  btType?: string;
   status?: DocumentStatus | '';
   excludeArchived?: boolean;
   documentYear?: string;
@@ -79,6 +80,9 @@ export const documentService = {
 
     if (filter.categoryId) {
       query = query.eq('category_id', filter.categoryId);
+    }
+    if (filter.btType) {
+      query = query.ilike('document_number', `${filter.btType.trim()}.%`);
     }
     if (filter.status) {
       query = query.eq('status', filter.status);
