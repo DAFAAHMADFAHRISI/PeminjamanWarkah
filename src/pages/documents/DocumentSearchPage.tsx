@@ -81,10 +81,13 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
   }, [loanDocId, linkedDocument, linkedDocumentError, items, searchParams, setSearchParams]);
 
   const [search, setSearch] = useState(searchParams.get('q') ?? '');
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [categoryId, setCategoryId] = useState('');
+  const [btType, setBtType] = useState('');
   const [status, setStatus] = useState<DocumentStatus | ''>('');
   const [documentYear, setDocumentYear] = useState('');
   const [storageLocation, setStorageLocation] = useState('');
+  const [debouncedStorageLocation, setDebouncedStorageLocation] = useState('');
   const [kecamatanId, setKecamatanId] = useState('');
   const [desaId, setDesaId] = useState('');
   const [page, setPage] = useState(1);
@@ -94,8 +97,29 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
 
   useEffect(() => {
     const q = searchParams.get('q');
-    if (q !== null) setSearch(q);
+    if (q !== null) {
+      setSearch(q);
+      setDebouncedSearch(q);
+    }
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!search) {
+      setDebouncedSearch('');
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    if (!storageLocation) {
+      setDebouncedStorageLocation('');
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedStorageLocation(storageLocation), 300);
+    return () => clearTimeout(timer);
+  }, [storageLocation]);
 
   const { data: categories = [] } = useQuery({
     queryKey: ['document-categories'],
@@ -113,17 +137,19 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
     enabled: Boolean(kecamatanId),
   });
 
+  const isBtCategory = categories.find((c) => c.id === categoryId)?.code === 'BT';
   const effectiveStatus = status;
   const { data: result, isLoading, isError } = useQuery({
-    queryKey: ['documents-search', search, categoryId, effectiveStatus, documentYear, storageLocation, kecamatanId, desaId, page],
+    queryKey: ['documents-search', debouncedSearch, categoryId, btType, effectiveStatus, documentYear, debouncedStorageLocation, kecamatanId, desaId, page],
     queryFn: () =>
       documentService.searchDocuments({
-        search,
+        search: debouncedSearch,
         categoryId,
+        btType: isBtCategory ? btType || undefined : undefined,
         status: effectiveStatus,
         excludeArchived: !effectiveStatus,
         documentYear: documentYear || undefined,
-        storageLocation: !availableOnly ? storageLocation || undefined : undefined,
+        storageLocation: !availableOnly ? debouncedStorageLocation || undefined : undefined,
         kecamatanId: kecamatanId || undefined,
         desaId: desaId || undefined,
         page,
@@ -190,6 +216,7 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
               value={categoryId}
               onChange={(e) => {
                 setCategoryId(e.target.value);
+                setBtType('');
                 setPage(1);
               }}
             >
@@ -253,6 +280,22 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
                   </option>
                 ))}
               </Select>
+              {isBtCategory && (
+                <Select
+                  value={btType}
+                  onChange={(e) => {
+                    setBtType(e.target.value);
+                    setPage(1);
+                  }}
+                  className="w-full sm:w-56"
+                >
+                  <option value="">Semua Tipe BT</option>
+                  <option value="BT1">BT 1 — Hak Milik</option>
+                  <option value="BT3">BT 3 — Hak Guna Bangunan</option>
+                  <option value="BT4">BT 4 — Hak Pakai</option>
+                  <option value="BT8">BT 8 — Hak Wakaf</option>
+                </Select>
+              )}
               <Input
                 type="number"
                 min={1900}
@@ -282,10 +325,13 @@ export function DocumentSearchPage({ availableOnly = false }: { availableOnly?: 
               size="sm"
               onClick={() => {
                 setSearch('');
+                setDebouncedSearch('');
                 setCategoryId('');
+                setBtType('');
                 setStatus('');
                 setDocumentYear('');
                 setStorageLocation('');
+                setDebouncedStorageLocation('');
                 setKecamatanId('');
                 setDesaId('');
                 setPage(1);
