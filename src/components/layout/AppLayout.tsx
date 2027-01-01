@@ -72,8 +72,8 @@ export function AppLayout() {
           />
           {!isCollapsed && (
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold tracking-wide text-white">Peminjaman</p>
-              <p className="truncate text-[11px] text-sky-200/80">Kantah Kab. Sampang</p>
+              <p className="truncate text-sm font-bold tracking-wide text-white">SIWARKAH</p>
+              <p className="truncate text-[11px] text-sky-200/80">Sistem Informasi Peminjaman Warkah</p>
             </div>
           )}
         </div>

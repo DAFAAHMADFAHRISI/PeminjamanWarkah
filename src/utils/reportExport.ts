@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx';
 import type { LoanTransaction } from '@/types/database';
 import { formatDate, formatDateTime, isOverdue } from './format';
 
-export function exportTransactionsToExcel(transactions: LoanTransaction[], filename = 'Laporan-Peminjaman-Arsip.xlsx') {
+export function exportTransactionsToExcel(transactions: LoanTransaction[], filename = 'Laporan-SIWARKAH.xlsx') {
   const rows = transactions.map((trx, index) => ({
     No: index + 1,
     'No. Transaksi': trx.transaction_number,
@@ -28,7 +28,7 @@ export function exportTransactionsToExcel(transactions: LoanTransaction[], filen
   XLSX.writeFile(workbook, filename);
 }
 
-export function exportTransactionsToPdf(transactions: LoanTransaction[], filename = 'Laporan-Peminjaman-Arsip.pdf') {
+export function exportTransactionsToPdf(transactions: LoanTransaction[], filename = 'Laporan-SIWARKAH.pdf') {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
   doc.setFillColor(0, 60, 119);
@@ -39,7 +39,7 @@ export function exportTransactionsToPdf(transactions: LoanTransaction[], filenam
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
-  doc.text('LAPORAN TRANSAKSI PEMINJAMAN ARSIP PERTANAHAN', 14, 12);
+  doc.text('SIWARKAH — LAPORAN TRANSAKSI PEMINJAMAN WARKAH', 14, 12);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);

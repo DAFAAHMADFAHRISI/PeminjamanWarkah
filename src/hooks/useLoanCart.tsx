@@ -25,7 +25,8 @@ const LoanCartContext = createContext<LoanCartContextValue | null>(null);
 export function LoanCartProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   if (!user) return null;
-  return <AccountLoanCart key={user.id} userId={user.id}>{children}</AccountLoanCart>;
+  const storageKey = `siwarkah.loan-cart.v1.${user.id}`;
+  return <AccountLoanCart key={storageKey} storageKey={storageKey}>{children}</AccountLoanCart>;
 }
 
 function AccountLoanCart({ children, userId }: { children: ReactNode; userId: string }) {

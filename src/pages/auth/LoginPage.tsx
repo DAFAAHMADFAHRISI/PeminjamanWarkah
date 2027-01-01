@@ -92,9 +92,12 @@ export function LoginPage() {
             className="mx-auto mb-3 h-16 w-16 rounded-full border-2 border-brand-gold bg-white object-cover shadow-lg"
           />
           <h1 className="text-2xl font-bold tracking-tight text-white">
-            Peminjaman Arsip
+            SIWARKAH
           </h1>
-          <p className="mt-1 text-sm text-sky-200/80">
+          <p className="mt-1 text-sm font-medium text-sky-100">
+            Sistem Informasi Peminjaman Warkah
+          </p>
+          <p className="mt-0.5 text-xs text-sky-200/80">
             Kantor Pertanahan Kabupaten Sampang
           </p>
         </div>
