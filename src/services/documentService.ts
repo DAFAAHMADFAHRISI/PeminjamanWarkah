@@ -9,6 +9,7 @@ import type {
 export interface DocumentFilter {
   search?: string;
   categoryId?: string;
+  btType?: string;
   status?: DocumentStatus | '';
   excludeArchived?: boolean;
   documentYear?: string;
@@ -43,7 +44,7 @@ function parseSearchTerms(raw: string): string[] {
 
     const parts = chunk.split('/').map((part) => part.trim()).filter(Boolean);
     const lastPart = parts[parts.length - 1] ?? '';
-    const isDocNumberWithYear = parts.length === 2 && /^(19|20)\d{2}$/.test(lastPart);
+    const isDocNumberWithYear = parts.length >= 2 && /^(19|20)\d{2}$/.test(lastPart);
 
     if (isDocNumberWithYear) {
       terms.push(chunk);
@@ -79,6 +80,9 @@ export const documentService = {
 
     if (filter.categoryId) {
       query = query.eq('category_id', filter.categoryId);
+    }
+    if (filter.btType) {
+      query = query.ilike('document_number', `${filter.btType.trim()}.%`);
     }
     if (filter.status) {
       query = query.eq('status', filter.status);

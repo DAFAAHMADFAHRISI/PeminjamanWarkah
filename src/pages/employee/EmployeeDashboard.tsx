@@ -58,7 +58,7 @@ export function EmployeeDashboard() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard title="Total Pengajuan Saya" value={myRequests.length} icon={FileText} tone="navy" />
         <StatCard title="Pengajuan Diproses" value={inProgress.length} icon={Clock} tone="amber" />
-        <StatCard title="Peminjaman Aktif" value={activeLoans.length} icon={Archive} tone="sky" subtitle={`Kuota: ${quota.used}/${quota.max} dokumen`} />
+        <StatCard title="Peminjaman Aktif" value={activeLoans.length} icon={Archive} tone="sky" subtitle={`Terpakai: ${quota.used} dokumen • Kuota: Unlimited`} />
         <StatCard title="Sudah Dikembalikan" value={completedLoans.length} icon={CheckCircle2} tone="emerald" />
       </div>
 

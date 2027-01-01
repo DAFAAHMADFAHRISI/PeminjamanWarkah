@@ -45,6 +45,8 @@ export function LoanRequestsListPage() {
     queryClient.invalidateQueries({ queryKey: ['loan-requests'] });
     queryClient.invalidateQueries({ queryKey: ['my-loan-requests'] });
     queryClient.invalidateQueries({ queryKey: ['loan-transactions'] });
+    queryClient.invalidateQueries({ queryKey: ['documents-search'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard-doc-stats'] });
   };
 
   const approveMutation = useMutation({

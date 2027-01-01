@@ -7,14 +7,12 @@ import { LoanDetailsDialog } from '@/components/loans/LoanDetailsDialog';
 import { Badge, getStatusBadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { useAuth } from '@/hooks/useAuth';
 import { useLoanCart } from '@/hooks/useLoanCart';
 import { documentService } from '@/services/documentService';
 import { loanService } from '@/services/loanService';
 import { loanDate } from '@/utils/loanCart';
 
 export function LoanCartPage() {
-  const { user } = useAuth();
   const { items, remove } = useLoanCart();
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [previewId, setPreviewId] = useState<string | null>(null);
@@ -27,17 +25,8 @@ export function LoanCartPage() {
     enabled: ids.length > 0,
     staleTime: 0,
   });
-  const quotaKey = ['user-quota', user?.id] as const;
-  const { data: quota, isLoading: isQuotaLoading } = useQuery({
-    queryKey: quotaKey,
-    queryFn: () => loanService.getUserQuotaStatus(user!.id),
-    enabled: Boolean(user?.id),
-    staleTime: 0,
-  });
   const preview = items.find((item) => item.documentId === previewId);
   const chosen = items.filter((item) => !excluded.has(item.documentId));
-  const remainingQuota = quota ? Math.max(0, quota.max - quota.used) : null;
-  const overQuota = remainingQuota !== null && chosen.length > remainingQuota;
   const today = loanDate();
   const invalid = chosen.some((item) => (
     item.plannedReturnDate < today || (statuses && statuses[item.documentId] !== 'Tersedia')
@@ -47,10 +36,9 @@ export function LoanCartPage() {
     mutationFn: loanService.submitLoanCart,
     onSuccess: (requestId, sent) => {
       remove(sent.map((item) => item.documentId));
-      for (const key of ['loan-requests', 'my-loan-requests', 'documents-search', 'cart-document-statuses']) {
+      for (const key of ['loan-requests', 'my-loan-requests', 'documents-search', 'cart-document-statuses', 'user-quota']) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
-      void queryClient.invalidateQueries({ queryKey: quotaKey });
       toast.success(`${sent.length} surat berhasil dikirim dalam satu pengajuan.`);
       navigate(`/loans/requests?ref=${encodeURIComponent(requestId)}`);
     },
@@ -61,7 +49,6 @@ export function LoanCartPage() {
           : error.message || 'Surat tetap tersimpan di keranjang. Silakan coba lagi.',
       });
       void queryClient.invalidateQueries({ queryKey: ['cart-document-statuses'] });
-      void queryClient.invalidateQueries({ queryKey: quotaKey });
     },
   });
 
@@ -166,15 +153,10 @@ export function LoanCartPage() {
               <div className="text-sm">
                 <p className="font-semibold text-slate-800">{chosen.length} surat dipilih</p>
                 <p className="text-xs text-slate-500">Surat yang tidak dicentang tetap tersimpan.</p>
-                {isQuotaLoading && <p className="mt-1 text-xs text-slate-500">Memuat sisa kuota…</p>}
-                {remainingQuota !== null && (
-                  <p className={`mt-1 text-xs ${overQuota ? 'text-red-600' : 'text-slate-500'}`}>
-                    Sisa kuota: {remainingQuota} surat.{overQuota ? ' Kurangi jumlah surat yang dicentang.' : ''}
-                  </p>
-                )}
+                <p className="mt-1 text-xs text-slate-500">Kuota peminjaman: Unlimited (tanpa batas)</p>
                 {invalid && <p className="mt-1 text-xs text-red-600">Lepas centang surat yang tidak tersedia atau yang tanggalnya sudah lewat.</p>}
               </div>
-              <Button type="button" variant="gold" disabled={submit.isPending || isQuotaLoading || !chosen.length || invalid || overQuota} onClick={() => submit.mutate(chosen)}>
+              <Button type="button" variant="gold" disabled={submit.isPending || !chosen.length || invalid} onClick={() => submit.mutate(chosen)}>
                 <Send className="h-4 w-4" />{submit.isPending ? 'Mengirim...' : 'Kirim Pengajuan'}
               </Button>
             </div>
