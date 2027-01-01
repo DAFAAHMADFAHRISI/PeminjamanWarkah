@@ -25,8 +25,7 @@ const LoanCartContext = createContext<LoanCartContextValue | null>(null);
 export function LoanCartProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   if (!user) return null;
-  const storageKey = `siwarkah.loan-cart.v1.${user.id}`;
-  return <AccountLoanCart key={storageKey} storageKey={storageKey}>{children}</AccountLoanCart>;
+  return <AccountLoanCart key={user.id} userId={user.id}>{children}</AccountLoanCart>;
 }
 
 function AccountLoanCart({ children, userId }: { children: ReactNode; userId: string }) {
@@ -36,6 +35,7 @@ function AccountLoanCart({ children, userId }: { children: ReactNode; userId: st
   useEffect(() => {
     try {
       window.localStorage.removeItem(`sipap.loan-cart.v1.${userId}`);
+      window.localStorage.removeItem(`siwarkah.loan-cart.v1.${userId}`);
     } catch {
       // ignore storage access errors
     }
